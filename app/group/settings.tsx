@@ -63,6 +63,8 @@ export default function SettingsScreen() {
     // Invites: the share sheet sends a short-lived, revocable token instead of
     // the permanent group id.
     const [invites, setInvites] = useState<Invite[]>([]);
+    const [copiedToken, setCopiedToken] = useState<string | null>(null);
+    const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [inviteTtlHours, setInviteTtlHours] = useState<number>(DEFAULT_INVITE_TTL_HOURS);
     const [inviteMaxUses, setInviteMaxUses] = useState<number>(DEFAULT_INVITE_MAX_USES);
     const [inviteBusy, setInviteBusy] = useState(false);
@@ -105,6 +107,7 @@ export default function SettingsScreen() {
 
     useEffect(() => () => {
         if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
+        if (copyTimer.current) clearTimeout(copyTimer.current);
     }, []);
 
     // Only open the native share sheet after the notice has been rendered and
@@ -218,12 +221,30 @@ export default function SettingsScreen() {
 
             // The share sheet is opened by the effect above, once the notice has
             // been painted, so both appear at the same time.
-            setPendingShareMessage(`${message}\n\n${instructions}\n\n${invite.id}`);
+            // The code goes last, alone on its own line, so the recipient can
+            // long-press it in WhatsApp/Telegram and copy only the token.
+            setPendingShareMessage(`${message}\n\n${instructions}\n${invite.id}`);
+            logger.debug('[Invite] Share message prepared');
         } catch (error) {
             logger.error('Error creating invite:', error);
             Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
         } finally {
             setInviteBusy(false);
+        }
+    };
+
+    const handleCopyInvite = async (token: string) => {
+        try {
+            await Clipboard.setStringAsync(token);
+            setCopiedToken(token);
+
+            if (copyTimer.current) clearTimeout(copyTimer.current);
+            copyTimer.current = setTimeout(() => {
+                copyTimer.current = null;
+                setCopiedToken(null);
+            }, 2000);
+        } catch (error) {
+            logger.error('Error copying invite token:', error);
         }
     };
 
@@ -440,26 +461,44 @@ export default function SettingsScreen() {
                             </Text>
                         )}
 
-                        {activeInvites.map((invite) => (
-                            <View key={invite.id} style={styles.inviteItem}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.inviteToken}>{invite.id}</Text>
-                                    <Text style={styles.inviteMeta}>
-                                        {i18n.t('inviteExpiresIn', { time: remainingLabel(invite.expiresAt, now) })}
-                                        {'  ·  '}
-                                        {i18n.t('inviteUsesLeft', { count: Math.max(0, invite.maxUses - invite.uses) })}
-                                    </Text>
+                        {activeInvites.map((invite) => {
+                            const copied = copiedToken === invite.id;
+
+                            return (
+                                <View key={invite.id} style={styles.inviteItem}>
+                                    <TouchableOpacity
+                                        style={styles.inviteCopyArea}
+                                        onPress={() => handleCopyInvite(invite.id)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${i18n.t('copyInvite')}: ${invite.id}`}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                    >
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.inviteToken}>{invite.id}</Text>
+                                            <Text style={[styles.inviteMeta, copied && styles.inviteMetaCopied]}>
+                                                {copied
+                                                    ? i18n.t('copied')
+                                                    : `${i18n.t('inviteExpiresIn', { time: remainingLabel(invite.expiresAt, now) })}  ·  ${i18n.t('inviteUsesLeft', { count: Math.max(0, invite.maxUses - invite.uses) })}`}
+                                            </Text>
+                                        </View>
+                                        <Ionicons
+                                            name={copied ? 'checkmark-circle-outline' : 'copy-outline'}
+                                            size={22}
+                                            color={copied ? '#35b288' : '#94A3B8'}
+                                        />
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        onPress={() => handleRevokeInvite(invite.id)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={i18n.t('revokeInvite')}
+                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                    >
+                                        <Ionicons name="close-circle-outline" size={22} color="#EF4444" />
+                                    </TouchableOpacity>
                                 </View>
-                                <TouchableOpacity
-                                    onPress={() => handleRevokeInvite(invite.id)}
-                                    accessibilityRole="button"
-                                    accessibilityLabel={i18n.t('revokeInvite')}
-                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                >
-                                    <Ionicons name="close-circle-outline" size={22} color="#EF4444" />
-                                </TouchableOpacity>
-                            </View>
-                        ))}
+                            );
+                        })}
 
                         {activeInvites.length === 0 && (
                             <Text style={styles.inviteEmpty}>{i18n.t('noActiveInvites')}</Text>
@@ -553,6 +592,8 @@ const styles = StyleSheet.create({
     inviteToken: { color: '#F8FAFC', fontSize: 14, fontVariant: ['tabular-nums'] },
     inviteMeta: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
     subsectionTitle: { color: '#94A3B8', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 16, marginBottom: 4 },
+    inviteCopyArea: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    inviteMetaCopied: { color: '#35B288' },
     inviteEmpty: { color: '#94A3B8', fontSize: 13, marginTop: 12 },
     card: { backgroundColor: '#1E293B', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#334155' },
     imageRow: { flexDirection: 'row', alignItems: 'center' },
