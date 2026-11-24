@@ -475,7 +475,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
-| 3d | ⏳ aguardando | — | **bloqueador do lançamento**: App Links + página + conversão do domínio |
+| 3d | 🟡 em andamento | 2026-11-24 | Site publicado e `assetlinks.json` servindo 200 `application/json`; `intentFilters` no app; build EAS rodando |
 | 4 | ⏳ aguardando | — | |
 | 5 | ⏳ aguardando | — | |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
@@ -575,6 +575,19 @@ Quando o App Link está verificado, o Android **nem carrega a página**: o siste
 | **Fingerprint do dev client** | Debug e release assinam com certificados diferentes | Incluir **os dois** SHA-256 no `assetlinks.json` durante os testes |
 | **Content-type** | O Android exige `application/json` no assetlinks | Verificar com `curl -I` após publicar |
 | **Intent filter ausente no dev client** | O APK instalado hoje não declara `autoVerify`; o link abriria o navegador | Novo build (dev e produção) depois de mexer no `app.config.ts` |
+
+#### Publicado (2026-11-24)
+
+| Item | Estado |
+|---|---|
+| `apps/.nojekyll`, `.well-known/assetlinks.json`, `mysplit/join.html` | ✅ commit `86cd696` no repo `apps`, push para `main` |
+| `https://apps.mabesi.dev/.well-known/assetlinks.json` | ✅ 200 + `application/json` — fingerprint do build de dev |
+| `https://apps.mabesi.dev/mysplit/join.html` | ✅ 200 |
+| `intentFilters` (`autoVerify`, pathPrefix `/mysplit/join`) | ✅ no `app.config.ts`, confirmado via `expo config --type introspect` |
+| Parser do link (`utils/deepLink.ts`) | ✅ 11 testes |
+| Build EAS development | 🔄 em execução |
+
+**Pendente:** adicionar o SHA-256 do **Play App Signing** ao array quando o AAB de produção for assinado pelo Google — sem isso o link funciona em teste e falha no app publicado.
 
 #### Estado verificado (2026-11-24)
 
