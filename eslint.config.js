@@ -1,10 +1,18 @@
 // https://docs.expo.dev/guides/using-eslint/
 const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
+const globals = require('globals');
 
 module.exports = defineConfig([
     expoConfig,
     {
-        ignores: ['dist/*', 'android/*', 'ios/*', '.expo/*'],
+        ignores: ['dist/*', 'android/*', 'ios/*', '.expo/*', 'coverage/*'],
+    },
+    {
+        // Testes e configuração do Jest declaram os globais do runner.
+        files: ['**/__tests__/**/*.{ts,tsx}', 'jest.setup.js', 'jest.config.js'],
+        languageOptions: {
+            globals: globals.jest,
+        },
     },
 ]);

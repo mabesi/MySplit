@@ -1,0 +1,712 @@
+# Plano ECC — Prontidão para Lançamento do MySplit
+
+- **Data:** 2026-11-24
+- **Baseline de código:** `204e596` (Update version) · branch atual, working tree limpa exceto `.gitignore`
+- **Device de teste:** motorola moto g82 5G (`0082022511`), Android 13/API 33, arm64-v8a
+- **Dev client EAS instalado:** `com.mabesi.mysplit` v1.0.1 (code 5), `DEBUGGABLE` + `expo-dev-launcher` — validado nesta sessão
+- **Escopo:** correções, padrões, testes, segurança e prontidão de loja
+- **Fora de escopo sem aprovação explícita:** mudança de layout, de funcionalidade e de estrutura de navegação
+
+## Regras de execução
+
+1. Nenhuma etapa é executada sem autorização explícita da etapa anterior concluída.
+2. Etapas marcadas **[SEM MUDANÇA VISÍVEL]** não alteram o que o usuário vê.
+3. Etapas marcadas **[MUDANÇA VISUAL MÍNIMA]** exigem aprovação separada (afetam cor/tamanho de alvo).
+4. Toda etapa termina em: `tsc --noEmit` + `eslint .` + `npm test` verdes, e um checkpoint Git.
+5. Se uma etapa revelar risco maior que o previsto, ela para e volta para aprovação.
+6. Nenhuma etapa altera `firestore.rules` **deployado** sem aprovação — o arquivo do repo pode divergir do que está em produção (não há `firebase.json`).
+
+---
+
+## Diagnóstico consolidado (baseline medido)
+
+| Área | Nota | Evidência principal |
+|---|---|---|
+| Segurança | **55/100** | `allow get: if signedIn()` torna o ID do grupo capability não revogável; `canSelfJoin` permite lockout do dono |
+| Acessibilidade/UX | **45/100** | 2 props de a11y para ~75 controles; 11 de 14 pares de texto falham AA |
+| Qualidade de código | **58/100** | `GroupContext.tsx` 1050 linhas; provider não memoizado; 3 bugs de corretude confirmados |
+| Testes | **0/100** | Sem framework, sem script `test`, sem CI |
+| Build | **OK** | `expo export` gera bundle Hermes 5,4 MB; `tsc` limpo; `eslint` limpo; `expo-doctor` 20/20 |
+
+### Verificações mecânicas executadas
+
+| Comando | Resultado |
+|---|---|
+| `npx tsc --noEmit` | ✅ 0 erros |
+| `npx eslint .` | ✅ 0 erros, 0 avisos |
+| `npx expo-doctor` | ✅ 20/20 checks |
+| `npx expo export --platform android` | ✅ bundle 5,4 MB em `_expo/static/js/android/` |
+| Scan de segredos no bundle | ✅ nenhuma chave privada; 1 Firebase API key (pública) + 2 AdMob IDs |
+| `npm audit --omit=dev` | ⚠️ 7 vulns (4 high) — **não alcançáveis no app** (`@grpc/grpc-js` não é empacotado; `minimatch`/`fingerprint` são build-time) |
+| `git ls-files` para `.env`/keystore/segredos | ✅ nada versionado; `manage_secrets.sh` e `.env` ignorados |
+
+---
+
+## Etapa 0 — Infraestrutura de testes e CI `[SEM MUDANÇA VISÍVEL]`
+
+**Objetivo:** criar a rede de segurança antes de qualquer refatoração.
+
+**Escopo:**
+- `package.json`: devDeps `jest-expo`, `@testing-library/react-native`, `@types/jest`, `react-test-renderer`; scripts `test`, `test:watch`, `test:coverage`.
+- `jest.config.js` com `preset: 'jest-expo'`, `setupFilesAfterEnv`, coleta de cobertura em `utils/`, `services/`, `hooks/`, `components/`.
+- `.github/workflows/ci.yml`: `npm ci` → `tsc --noEmit` → `eslint .` → `npm test -- --coverage`.
+- `__mocks__` para `@react-native-async-storage/async-storage` e um `FakeStorageService` implementando `StorageInterface`.
+
+**Não muda:** nenhum arquivo de app.
+
+**Validação:** `npm test` roda (suite vazia passa) e o workflow executa em um PR de teste.
+
+**Aceite:** CI verde em PR dummy; `test:coverage` gera relatório.
+
+**Risco:** baixo. Reverter = remover config + devDeps.
+
+---
+
+## Etapa 1 — Testes de lógica pura e de serviços `[SEM MUDANÇA VISÍVEL]`
+
+**Objetivo:** cobrir o dinheiro e a outbox — onde um bug custa dados do usuário.
+
+**Escopo (TDD de caracterização, sem alterar produção):**
+
+| Módulo | Casos obrigatórios | Meta |
+|---|---|---|
+| `utils/number.ts` | parse de `,`/`.`, negativo, vazio, overflow, arredondamento | ≥95% |
+| `utils/currency.ts` | minor units, JPY (0 casas), KWD (3), formatação por locale | ≥95% |
+| `utils/splitLogic.ts` | divisão com resto (quem paga o centavo), 1 membro, N membros, soma fecha 100% | ≥95% |
+| `utils/memberLogic.ts` | `deriveMemberIds`, `--`/`++` de ativos, membro virtual, owner no índice 0 | ≥95% |
+| `utils/date.ts` | fuso local, virada de dia, `YYYY-MM-DD` ↔ Date | ≥90% |
+| `services/OperationQueue.ts` | FIFO por grupo, coalescing por id, lock de escrita, persistência | ≥85% |
+| `services/OperationProcessor.ts` | backoff exponencial, falha não bloqueia outros grupos, idempotência, `mergeLocalSnapshot` só adiciona | ≥85% |
+| `services/LocalGroupStore.ts` | lock, dirty flags, leitura corrompida | ≥85% |
+
+**Não muda:** nenhum arquivo de produção. Se um teste revelar bug, ele vira item da Etapa 3 com aprovação.
+
+**Validação:** `npm test -- --coverage` com thresholds no `jest.config.js` (`global` 80%).
+
+**Aceite:** cobertura global ≥80%, ≥90% em `utils/`; todos os testes verdes.
+
+**Risco:** baixo. Nenhum comportamento alterado.
+
+---
+
+## Etapa 2 — Hardening das regras do Firestore `[SEM MUDANÇA VISÍVEL]`
+
+**Objetivo:** fechar os dois achados HIGH de autorização antes de qualquer lançamento.
+
+| # | Achado | Arquivo:linha | Correção |
+|---|---|---|---|
+| S1 | `canSelfJoin`/`canAppendMember` não fixam `members[0]` → qualquer portador do ID reordena o array no self-join, o `ownerId` deixa de casar com `members[0].id` e **o dono perde permanentemente** aprovar/remover/backfill. Sem caminho de recuperação exceto apagar o grupo | `firestore.rules:195-217`, `:221-255` | Adicionar `request.resource.data.members[0] == oldData.members[0] && request.resource.data.memberIds[0] == oldData.ownerId` nas duas funções |
+| S2 | Toda branch de `update` aceita campos arbitrários (sem `keys().hasOnly`) → membro `pending` grava ~900 KB por update; perto de 1 MiB os writes legítimos falham | `firestore.rules:325-335` e demais branches | Início de `canUpdate`: `request.resource.data.keys().hasAll(oldData.keys()) && request.resource.data.keys().hasOnly(oldData.keys().concat(['updatedAt']))` |
+| S3 | `email` do membro é opcional e **nunca preenchido pela UI** (nenhuma tela coleta e-mail; `Member.email?` só existe no tipo). Não é vazamento real hoje; é higiene/forward-compat | `firestore.rules:75`, `FirebaseService.ts:51,190` | Manter ou remover o campo opcional — decisão sua, sem urgência. Reclassificado de MEDIUM para informativo |
+
+**Escopo adicional:** `@firebase/rules-unit-testing` + Firestore Emulator para testar as regras (self-join legítimo, reordenação bloqueada, update com campo extra bloqueado, expense de não-membro negada).
+
+**Não muda:** app nem UI. Remove apenas um campo opcional do payload.
+
+**Validação:** suite de regras verde no emulador; smoke manual no device (criar grupo, entrar por convite, adicionar despesa).
+
+**Aceite:** todas as regressões de autorização cobertas por teste; `firebase deploy --only firestore:rules` só após sua autorização.
+
+**Risco:** **médio-alto** — se as regras deployadas divergirem do repo, o deploy pode bloquear escritas legítimas. Mitigação: diff das regras atuais no console antes do deploy; deploy em horário de baixa; rollback = restaurar a versão anterior no console.
+
+---
+
+## Etapa 3 — Correções de segurança no app `[SEM MUDANÇA VISÍVEL]`
+
+| # | Achado | Evidência | Correção |
+|---|---|---|---|
+| S4 | ID do grupo gerado com `Math.random()` e usado como segredo de leitura | `GroupContext.tsx:465`, `FirebaseService.ts:32,37` | `expo-crypto` → `getRandomBytes(16)` em hex; despesas/membros via `randomUUID()` |
+| S5 | Deep link parseado por `split('groupId=')[1]`, sem validação; custom scheme sequestrável | `app/_layout.tsx:69-80` | `new URL()`, exigir `protocol==='mysplit'` **e** `hostname==='join'`, validar `/^[A-Za-z0-9_-]{8,64}$/`, navegar com `router.push({pathname:'/', params:{...}})` |
+| S6 | `autoAddMemberName` vindo da URL dispara `addMember` (write real) | `app/group/[id].tsx:110-145` | Limitar `maxLength`, validar nome, exigir confirmação do usuário antes de gravar |
+| S7 | Token de Auth e histórico financeiro em AsyncStorage em claro + `allowBackup="true"` | `firebaseConfig.ts:23-36`, `LocalGroupStore.ts:11,39`, `AndroidManifest.xml:15` | `android.allowBackup: false` em `app.config.ts`; persistência de Auth em `expo-secure-store` |
+| S8 | `createdBy: userId \|\| 'offline-user'` grava UID inválido → operação em backoff eterno | `GroupContext.tsx:784` | Bloquear mutação quando `!userId`; erro visível em vez de dado inválido |
+| S9 | Sem App Check sobre Auth anônimo → Sybil/DoS dos 100 slots | ausência de `initializeAppCheck` | Habilitar App Check (Play Integrity) + restringir API key no GCP (package + SHA-1) |
+| S10 | `firestore.rules` não reproduzível; permissões `RECORD_AUDIO`/`SYSTEM_ALERT_WINDOW` no manifest de produção | ausência de `firebase.json`; `AndroidManifest.xml:4,7` | Adicionar `firebase.json` + `firestore.indexes.json`; `android.blockedPermissions` |
+
+**Decisões resolvidas:**
+- **D1 — Invite token:** ✅ aprovado o conceito. O modelo de leitura por ID fica como está (o dono controla a entrada; nenhum e-mail é coletado). O token entra para **controlar/expirar/revogar convites**, não para esconder o grupo. Desenho completo no **Anexo A**. Vira a **Etapa 3c**.
+- **D2 — App Check:** pendente de decisão após explicação (ver Anexo B). Recomendação: camadas baratas agora (restrição de API key no GCP + limite de `members.size()`), Play Integrity após o lançamento.
+- **D3 — SSV do rewarded ad:** pendente. Recomendação: aceitar documentado (não há valor a fraudar).
+
+**Aceite:** cada correção com teste; smoke no device; nenhuma regressão de fluxo.
+
+---
+
+## Etapa 3b — Correções de corretude (bugs confirmados) `[SEM MUDANÇA VISÍVEL]`
+
+Três bugs reproduzíveis encontrados na revisão de código. Não são refactor: são defeitos que afetam o usuário hoje.
+
+| # | Bug | Evidência | Efeito no usuário | Correção |
+|---|---|---|---|---|
+| B1 | `joinGroup` **sem nome** adiciona não-membro a `myGroups` e retorna `{success:true}` sem enfileirar nada | `GroupContext.tsx:559-618` + `app/group/[id].tsx:72-89` | Quem abre um link de convite vê o grupo por segundos e é **expulso** pelo snapshot seguinte (`setCurrentGroup(null)` + "grupo não encontrado") | Só marcar como membro se `existingMember` ou se veio nome; senão retornar `needs_name` e abrir o fluxo de join |
+| B2 | Listener Firestore vaza no grid da home: `subscribeToGroup` é criado **depois** do `await getGroup`, quando o cleanup já rodou | `app/index.tsx:23-55` | Um `onSnapshot` órfão por card; limite de ~100 listeners do Firestore e `setState` após unmount | Flag `cancelled` checada antes de assinar |
+| B3 | Mutações otimistas leem `currentGroup` do closure → lost update | `GroupContext.tsx:787-796` e outros 5 pontos | Aprovar 2 membros ou excluir 2 despesas em sequência: a segunda sobrescreve a primeira no estado local | `setCurrentGroup(prev => ...)` (updater funcional) |
+| B4 | `parseAmount` aceita agrupamento de milhar inválido quando há os dois separadores (`1.234.56,7` → `123456.7`) | `utils/number.ts:20-28` | Valor absurdo digitado pelo usuário é aceito sem aviso | Validar que, no ramo com ambos separadores, o último ponto é seguido por exatamente 3 dígitos |
+
+**Aceite:** teste de caracterização para `joinGroup(sem nome)`; teste manual de "aprovar 2 membros seguidos"; logcat sem listener órfão.
+
+### Resultado da execução (2026-11-24)
+
+| # | Correção aplicada | Arquivos |
+|---|---|---|
+| B1 | `joinGroup` sem nome retorna `needs_name` em vez de fingir entrada; `/group/:id` redireciona para a home com o ID preenchido | `context/GroupContext.tsx:46,600-609` · `app/group/[id].tsx:76-95` |
+| B2 | Flag `cancelled` impede assinar depois do unmount e descarta `setState` tardio | `app/index.tsx:23-66` |
+| B3 | `currentGroupRef` + `commitGroup()`: as 7 mutações partem do estado mais recente, não do closure | `context/GroupContext.tsx:64-78` e 7 sítios |
+| B4 | `isValidGrouping()` valida milhar quando há os dois separadores | `utils/number.ts:9-47` |
+
+**Testes adicionados:** caracterização do parser (22 casos) e regressão de `joinGroup` sem nome (1 caso, com `GroupProvider` real e Firebase mockado). Total: **29 testes / 3 suítes**.
+
+**Descoberta para as próximas etapas:** `@testing-library/react-native` v14 tornou `render` **assíncrono** — é obrigatório `await render(...)`. Sem isso o componente não monta e o `waitFor` trava. Registrar no padrão de testes da Etapa 1.
+
+---
+
+## Etapa 3c — Convites com token (expiração e revogação) `[MUDA O FLUXO DE CONVITE — APROVAÇÃO EXPLÍCITA]`
+
+Ver **Anexo A** para o desenho completo. Resumo do que será feito:
+- Coleção `invites/{token}` com `groupId`, `groupName`, `expiresAt`, `maxUses`, `uses`, `revoked`.
+- `token` = 32 bytes CSPRNG (base64url), independente do ID do grupo.
+- Share sheet + clipboard passam a levar o token no lugar do ID; o gesto de convidar (mensagem no WhatsApp/Telegram/e-mail) não muda.
+- Dono vê a lista de convites ativos e pode revogar.
+- Regra de self-join valida `get(invites/$(token))` + expiração + usos.
+- Links antigos (`?groupId=`) continuam válidos por 1 versão (migração suave).
+
+**Depende de:** B1 e B2 (Etapa 3b) — sem eles o fluxo de convite continua expulsando o usuário.
+
+**Canal de entrega:** token no Share sheet. O modo "colar código" (Modo B) já funciona sem build; o link clicável (Modo A) entra na Etapa 3d.
+
+**Aceite:** convite expirado é recusado; convite revogado é recusado; `maxUses` respeitado; ID antigo ainda entra; teste no device.
+
+---
+
+## Etapa 3d — Link clicável (App Links) `[BLOQUEADOR DO LANÇAMENTO]`
+
+**Objetivo:** o convite chegar no WhatsApp/Telegram como link azul e abrir o app direto na tela de convite, com o usuário digitando só o nome.
+
+**Pré-requisito:** Etapa 3c concluída (o link carrega o token).
+
+### Escopo
+
+| # | Item | Detalhe |
+|---|---|---|
+| 1 | `.nojekyll` na raiz do repo `apps` | Verificado: nenhuma página usa Liquid/front matter, então desativar o Jekyll é seguro |
+| 2 | `.well-known/assetlinks.json` na **raiz** do repo `apps` | Fingerprints de **release (Play App Signing)** e de **dev**. Array com statement por app do host |
+| 3 | `mysplit/join.html` | HTML + JS inline: tenta abrir o app; fallback com botão da Play Store |
+| 4 | `android.intentFilters` no `app.config.ts` | `https`, `host: apps.mabesi.dev`, `pathPrefix: /mysplit/join`, `autoVerify: true` |
+| 5 | Build novo | Dev (para testar) e produção (para lançar) |
+| 6 | Parser do link no app | `app/_layout.tsx` aceita `?t=` de https, além do formato antigo |
+
+**Não muda:** layout do app. A tela de convite é a mesma; só o texto do compartilhamento ganha o link.
+
+### Validação (obrigatória antes do AAB)
+
+```bash
+curl -sI https://apps.mabesi.dev/.well-known/assetlinks.json   # 200 + application/json
+curl -sI https://apps.mabesi.dev/donate                        # site existente intacto
+adb shell pm get-app-links com.mabesi.mysplit                  # verified
+adb shell am start -a android.intent.action.VIEW \
+  -d "https://apps.mabesi.dev/join.html?t=<token-real>"
+# esperado: abre o app na tela "Entrar em <grupo>"
+```
+
+**Aceite:** link abre o app no device real; sem app instalado abre a página com botão da Play Store; `/donate` e o rodapé da home continuam funcionando; `pm get-app-links` reporta `verified`.
+
+**Risco:** se o fingerprint estiver errado, a verificação falha **em silêncio** e o link abre o navegador. Mitigação: incluir os dois fingerprints e testar antes do build de produção.
+
+**Reversibilidade:** remover `intentFilters` exige novo build. O Modo B continua funcionando em qualquer cenário.
+
+---
+
+## Etapa 4 — Padrões e dívida técnica `[SEM MUDANÇA VISÍVEL — REFACTOR]`
+
+### 4.1 Extração do `GroupContext` (1050 → ~90-120 linhas)
+
+Ordem de extração, um passo por commit, cada um com a suíte verde:
+
+| # | Módulo novo | Responsabilidade | Linhas que saem |
+|---|---|---|---|
+| 1 | `services/Outbox.ts` + `hooks/useOutboxSync.ts` | fila durável, `pendingGroups`, `processQueue`, `enqueueOperation`, migração de dirty, listeners de NetInfo/AppState/intervalo | ~147 (`289-436`) |
+| 2 | `hooks/useAuthSession.ts` + `services/AuthSession.ts` | UID anônimo, restauração, assinatura de auth | ~50 (`115-164`) |
+| 3 | `hooks/useMyGroups.ts` | lista, descoberta no servidor, validação de membership, persistência | ~130 (`106-113`, `166-287`) |
+| 4 | `hooks/useGroupSubscriptions.ts` | mapa de listeners, snapshot handler, `syncStatuses` | ~150 (`79-104`, `627-752`) |
+| 5 | `hooks/useGroupMutations.ts` | 12 mutações + `saveGroupLocally` | ~580 (`438-1017`) |
+| 6 | `context/GroupContext.tsx` (resta) | estado do grupo atual, composição, `value` memoizado, `useGroup()` | ~90 |
+
+**Restrições que preservam comportamento (críticas):**
+- `pendingGroups.add()` deve continuar **síncrono, antes de todo `await`** — é o que impede o snapshot de sobrescrever a mutação otimista.
+- `subscribeToGroup` tem contagem de consumidores; estabilizar callbacks com `userIdRef`, nunca com deps vazias capturando `userId`.
+- Os 3 `eslint-disable react-hooks/exhaustive-deps` (`index.tsx:54`, `[id].tsx:107,144`) só podem sair **depois** de estabilizar os callbacks.
+- `withMemberIds`/`deriveMemberIds` alimentam as regras do Firestore: não memoizar por referência de array sem checar `firestore.rules`.
+
+### 4.2 Performance (sem mudança visual)
+
+| Item | Evidência | Correção |
+|---|---|---|
+| `value` do provider recriado a cada render; 14 callbacks sem `useCallback` | `GroupContext.tsx:1019-1043` | `useMemo` no value + `useCallback` nas mutações |
+| `LocalGroupStore` reescreve **todos** os grupos numa chave única | `LocalGroupStore.ts:31-46` | chave por grupo + índice, leitura compatível do formato antigo |
+| O(despesas × membros) + `Intl.NumberFormat` instanciado por linha a cada tecla | `[id].tsx:387,422-478,634-656`, `currency.ts:51-61` | `useMemo` para lista/nomes/total, `ExpenseRow` em `React.memo`, cache de `Intl` |
+| Home: `ScrollView` + 1 `onSnapshot` por card | `index.tsx:284-289` | home lê do `LocalGroupStore`; só a tela aberta assina |
+| `refreshMyGroups` é N+1 sequencial | `GroupContext.tsx:203-241` | `Promise.all` com concorrência limitada |
+| Timer de 30 s e `emitChange` reparseiam a fila inteira | `GroupContext.tsx:425-427`, `OperationQueue.ts:44-52` | pular com fila vazia/app em background; debounce |
+
+### 4.3 Padrões
+
+- **19 `any`** → `useState<Group | null>`, `expense: Expense`, `payload` tipado em `OperationQueue`.
+- **`constants/Colors.ts` é código morto** (0 importações); 6 hex repetidos em todas as telas.
+- **Duplicação:** header de voltar em 5 telas; modal+handler de membro duplicado; `isActiveMember` com regras divergentes (`[id].tsx:63-67` sem fallback × `members.tsx:93-95` com fallback).
+- **`saveGroupLocally`/`persistMyGroups` dentro de updaters de `setState`** (efeito duplo em StrictMode).
+- **Seam de injeção:** `GroupProvider({ storage, store, queue })` com defaults reais — hoje importar `useGroup` num teste inicializa Firebase.
+- **`MockService` muta `group` in-place** (armadilha latente, inofensiva com `USE_MOCK=false`).
+- **`key={index}`** em `[id].tsx:502` em lista que pode reordenar.
+- **Catches silenciosos** (`index.tsx:149-151`, `_layout.tsx:26-28,40`, `ConfigContext` sem `finally`).
+
+**Aceite:** suíte da Etapa 1 permanece verde sem alteração de expectativas; nenhum arquivo > 600 linhas; diff de JSX visual = zero (validado por screenshot antes/depois).
+
+---
+
+## Etapa 5 — Acessibilidade `[SEM MUDANÇA VISÍVEL]`
+
+Ordenado por ganho/diff:
+
+1. `accessibilityRole="button"` + `accessibilityLabel` nos ~25 botões de ícone (voltar, engrenagem, copiar ID, excluir, aprovar/rejeitar, FABs, fechar).
+2. `SyncIndicator`: `accessibilityLabel` com o texto de estado (hoje é um dot 8×8 sem texto — WCAG 1.4.1).
+3. `onRequestClose` + `accessibilityViewIsModal` nos 3 modais sem eles (`[id].tsx:587,682`, `members.tsx:171`).
+4. `accessibilityState={{selected}}` + `accessibilityRole="tab"/"checkbox"` em seletores de idioma, abas e chips.
+5. `accessibilityLabel` + `textContentType` + `returnKeyType`/`onSubmitEditing` nos inputs.
+6. `hitSlop` (8–10 px) nos alvos < 44×44: back/settings 32×32, delete 28×28, chips ~30 px, ícones 20–28 px em `members.tsx`.
+7. Tela em branco em `members.tsx:18` e `settings.tsx:79` → reusar o bloco de loading já existente em `[id].tsx:156-164`.
+8. `ErrorBoundary` → `accessibilityRole="alert"` + `accessibilityLiveRegion="assertive"`.
+
+**Não muda:** nenhuma cor, dimensão ou posição — só atributos de semântica e `hitSlop`.
+
+**Aceite:** TalkBack percorre todas as telas nomeando cada controle; nenhuma mudança de screenshot (validação por comparação de imagem).
+
+---
+
+## Etapa 6 — Contraste e tokens visuais `[MUDANÇA VISUAL MÍNIMA — APROVAÇÃO SEPARADA]`
+
+**⚠️ Esta etapa altera cores. Só executo com autorização explícita.**
+
+| Item | Atual | Proposto | Ratio |
+|---|---|---|---|
+| Texto do CTA verde (Criar Grupo / Settle) | `#FFFFFF` sobre `#35b288→#22a699` | texto `#0F172A` | 1.95→6.69 |
+| Texto do CTA laranja (Entrar / Salvar) | `#FFFFFF` sobre `#fba74f` | texto `#1E293B` | 1.95→8.6 |
+| Selo "Pendente" 10px | `#FFFFFF` sobre `#F59E0B` | texto `#0F172A` | 2.15→8.6 |
+| Texto secundário pequeno (6 pontos) | `#64748B` | `#94A3B8` | 3.07→5.71 |
+| Chip inativo | `#94A3B8` sobre `#334155` | `#CBD5E1` | 4.04→6.4 |
+| Avatar | `#FFFFFF` sobre `#6366F1` | fundo `#4F46E5` | 4.47→6.29 |
+
+**Aceite:** todos os pares de texto ≥4.5:1; screenshot revisado por você antes do merge.
+
+---
+
+## Etapa 7 — i18n e estados `[SEM MUDANÇA VISÍVEL]`
+
+- 4 strings hardcoded em inglês: `index.tsx:357` (`Creating...`), `:392` (`Joining...`), `[id].tsx:483` (`No members yet`), `donate.tsx:27` (texto do anúncio) → chaves nos 3 locales (hoje 143/143/143).
+- Remover `i18n.t(...) || 'fallback'` (código morto — `enableFallback` nunca retorna falsy; mascara chaves ausentes).
+- `CurrencyPicker` sem `ListEmptyComponent` → busca vazia fica em branco.
+- Data ISO crua no modal (`[id].tsx:616`) enquanto a lista usa `Intl` — unificar com `formatDateString`.
+- Feedback após exclusão de despesa/remoção de membro (reusar o padrão acessível de `settings.tsx:308-309`).
+- Guarda de duplo submit na home (`index.tsx:139,154`) — hoje só o grupo tem.
+- `KeyboardAvoidingView` com `behavior` fixo no Android (`index.tsx:229`) + ausência nos modais.
+
+**Aceite:** zero strings fora de `translations.ts`; paridade 3 locales mantida; teste de paridade de chaves no CI.
+
+---
+
+## Etapa 8 — E2E no device `[SEM MUDANÇA VISÍVEL]`
+
+**Ferramenta:** Maestro (não instalado; instalação local, sem serviço externo).
+
+**Fluxos:**
+1. Criar grupo com moeda → aparece na home → persiste após reabrir o app.
+2. Entrar em grupo pelo **link clicável** (`https://apps.mabesi.dev/join.html?t=...`) e, num segundo teste, colando o token no campo "Entrar".
+3. Adicionar despesa → saldo atualiza → dividir entre membros.
+4. Excluir despesa → saldo volta.
+5. Modo avião: criar despesa offline → reconectar → outbox sincroniza sem duplicar.
+6. Trocar idioma (en/es/pt) → textos e moeda/data acompanham; persiste após restart.
+7. Aprovar/rejeitar membro `pending`.
+8. TalkBack: percorrer as 3 telas principais.
+
+**Aceite:** 8 fluxos verdes no `0082022511`; evidência = prints + logcat sem `FATAL`.
+
+---
+
+## Etapa 9 — Prontidão de loja
+
+| Item | Estado | Ação |
+|---|---|---|
+| Política de privacidade | ⚠️ existe, mas o app não linka | Arquivo já publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html` (162 linhas, cobre AdMob, Firebase, dados e direitos). Falta: link no app (Ajustes/Ajuda) e URL na ficha da Play Console |
+| Data Safety / App Privacy | ❌ | Preencher: identificadores anônimos, e-mail de membros, fotos, uso de anúncios |
+| `assetlinks.json` / AASA + página `/join.html` | ❌ ausentes | **Etapa 3d** — bloqueador do lançamento. Requer conversão do domínio e novo build |
+| `firebase.json` + indexes | ❌ ausentes | Versionar e deployar via CI |
+| Versão | ⚠️ instalado 1.0.1/5 vs repo 1.0.2/2 | Alinhar antes do build de produção (`appVersionSource: remote`) |
+| Build AAB | — | `eas build --profile production` + smoke no device |
+| Permissões | ⚠️ `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | Remover se não usadas (afeta Data Safety) |
+| CI | ❌ ausente | Entregue na Etapa 0 |
+
+**Aceite:** AAB instalado do EAS roda os 8 fluxos da Etapa 8; ficha da loja sem pendências de política.
+
+---
+
+## Ordem de execução e dependências
+
+```
+Etapa 0 (infra testes)  ──►  Etapa 1 (testes)  ──►  Etapa 4 (refactor)  ──►  Etapa 5 (a11y)
+        │                        │                        │
+        │                        └──► Etapa 2 (regras) ──► Etapa 3b (bugs) ──► Etapa 3c (token)
+        │                                                    │                      │
+        └──► Etapa 3 (segurança app) ◄───────────────────────┘              Etapa 3d (App Links)
+                                                                                    │
+Etapa 6 (contraste, aprovação separada) ─────────────────────────────────────────────┤
+Etapa 7 (i18n/estados) ──────────────────────────────────────────────────────────────┤
+                                                                                    ▼
+                                                                    Etapa 8 (E2E) ──► Etapa 9 (loja)
+```
+
+## Bloqueadores de lançamento (não negociáveis)
+
+1. **S1** — lockout do dono por reordenação de `members[0]` (regras).
+2. **S2** — update aceita campos arbitrários até ~1 MiB (regras).
+3. **B1** — link de convite expulsa o usuário que acabou de entrar.
+4. **Etapa 3d** — link clicável é requisito de lançamento; `intentFilters` é nativo e não vai por OTA.
+5. **Testes** — hoje 0%; um app que manipula dinheiro não pode lançar sem caracterização da lógica de divisão e da outbox.
+6. **Política de privacidade** — o arquivo **já existe e está publicado** em `apps.mabesi.dev/mysplit/privacy_policy.html`, mas o app não tem link para ele e a URL não está na ficha da Play Store.
+
+## Fora de escopo (propostas rejeitadas por padrão)
+
+- Redesenho visual, troca de navegação, novos recursos.
+- Migração para TypeScript em modo `strict` mais rígido além do atual.
+- Substituir Firebase por outro backend.
+- `npm audit fix --force` — rebaixaria `expo` para 52 (breaking) sem ganho real, já que as vulns não entram no bundle.
+
+---
+
+## Registro de aprovação
+
+| Etapa | Status | Autorizado em | Observação |
+|---|---|---|---|
+| 0 | ✅ concluída | 2026-11-24 | jest-expo + RNTL + mock AsyncStorage + CI; 27 testes verdes; baseline de cobertura 5,87% |
+| 1 | ⏳ aguardando | — | |
+| 2 | ⏳ aguardando | — | |
+| 3 | ⏳ aguardando | — | depende de D2 |
+| 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
+| 3c | ⏳ aguardando | — | convites com token (Anexo A) — aprovado o conceito, falta autorizar execução |
+| 3d | ⏳ aguardando | — | **bloqueador do lançamento**: App Links + página + conversão do domínio |
+| 4 | ⏳ aguardando | — | |
+| 5 | ⏳ aguardando | — | |
+| 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
+| 7 | ⏳ aguardando | — | |
+| 8 | ⏳ aguardando | — | |
+| 9 | ⏳ aguardando | — | |
+
+---
+
+## Anexo A — Fluxo de convite com token
+
+### Hoje
+
+```
+Dono toca "Compartilhar"
+  ├─ Clipboard.setStringAsync(groupId)              ← ID copiado
+  └─ Share.share({ message: "Entre no grupo <nome>\n\nAbra o MySplit e use este ID: abc123" })
+       → WhatsApp / Telegram / e-mail / SMS …
+Convidado recebe o texto ──► cola o ID no campo "Entrar" ──► pede nome ──► self-join "pending"
+Dono aprova ──► membro vira "active"
+```
+
+O convite é **texto puro com o ID**, entregue pelo app de mensagem. Não existe página, não existe link clicável — o `mysplit://` citado antes não é usado no fluxo real.
+
+Problemas: o ID **nunca expira**; não há como **revogar** (só remover o membro depois de aprovado); reuso ilimitado; qualquer print/encaminhamento vira convite permanente; e o mesmo valor que autoriza o convite é o que dá leitura vitalícia do grupo.
+
+### Proposto — o token substitui o ID, nos dois modos de entrega
+
+```
+Dono toca "Compartilhar"
+  ├─ Clipboard.setStringAsync(token)               ← token copiado (em vez do ID)
+  └─ Share.share({ message: "Entre no grupo <nome>: <modo A ou B>" })
+       → WhatsApp / Telegram / e-mail / SMS …      ← mesmo gesto de hoje
+Convidado recebe ──► token entra no app (link clicável ou colado no campo "Entrar")
+                 ──► app resolve invites/{token} → groupId
+                 ──► pede só o nome ──► transação: membro "pending" + uses += 1
+Dono aprova ──► vira "active"
+Dono revoga ──► revoked = true   (o código morre na hora, sem remover ninguém)
+```
+
+O único artefato criado é o documento `invites/{token}` no Firestore, que:
+- só é legível por quem tem o token (e pelo dono, para gerenciar);
+- não aparece em listagem (`allow list: if false`);
+- não é um catálogo público de convites — o link carrega o token na URL, mas o Firestore nunca expõe a lista.
+
+### Modo de entrega do convite
+
+O **token é o mesmo** nos dois modos; o que muda é como ele chega ao convidado.
+
+#### Modo A — link clicável (objetivo original)
+
+```
+Dono toca "Compartilhar"
+  └─ Share.share({ message: "Entre no grupo <nome>: https://apps.mabesi.dev/join/k7Qm2Xp9..." })
+       → WhatsApp / Telegram / e-mail  (link fica azul e clicável em todos)
+Convidado toca ──► App Link verificado abre o app direto na tela de convite
+                ──► app lê invites/{token} ──► mostra "Entrar em <grupo>"
+                ──► usuário digita só o nome ──► vira "pending" ──► dono aprova
+Se o app não estiver instalado ──► a página abre e oferece a Play Store
+```
+
+**O que é preciso (nada disso existe hoje):**
+
+| # | Item | Onde | Observação |
+|---|---|---|---|
+| 1 | Página estática em `/join/:token` | `apps.mabesi.dev` (domínio já usado no `EXPO_PUBLIC_BASE_URL`) | Só fallback + botão da Play Store. Não lista convites, não é indexada (`noindex`) |
+| 2 | `https://apps.mabesi.dev/.well-known/assetlinks.json` | mesmo host | Deve conter **package + SHA-256 do certificado de release** (e o de debug, para testar no dev client) |
+| 3 | `android.intentFilters` com `autoVerify: true` | `app.config.ts` | Mudança **nativa** → exige novo build |
+| 4 | Fingerprint do certificado | `eas credentials` | Precisa coincidir com o build instalado, senão a verificação falha silenciosamente |
+| 5 | Build novo | `eas build` | O manifest só ganha o intent filter depois do prebuild |
+| 6 | iOS (se for lançar) | `associatedDomains` + AASA + Apple Developer | Trabalho separado; sem conta Apple não há Universal Link |
+
+**Custo:** ~meio dia de infra + 1 build. Sem backend, sem banco novo.
+
+#### O que a página contém
+
+Só **um HTML com ~30 linhas de JS inline** e um **JSON**. Sem framework, sem build, sem npm, sem SDK do Firebase:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `/join.html` | HTML + JS inline: tenta abrir o app, e se não conseguir mostra "instale na Play Store" |
+| `/.well-known/assetlinks.json` | JSON estático com package + fingerprints. Nenhum JS |
+
+A página **não lê o Firestore**. Quem resolve `invites/{token}` é o app, depois de aberto. Por isso ela não carrega Firebase SDK, não expõe o token a terceiros e não precisa de backend.
+
+Quando o App Link está verificado, o Android **nem carrega a página**: o sistema intercepta o https e abre o app direto. A página só executa quando o app não está instalado, quando a verificação falhou, ou em desktop/iOS sem Universal Link.
+
+#### Detalhes que quebram isso na prática
+
+| Armadilha | Por quê | Solução |
+|---|---|---|
+| **`assetlinks.json` no lugar errado** | A verificação é por **host**, não por pasta. O arquivo tem de estar na **raiz do repo `apps`**, não em `mysplit/` | `apps/.well-known/assetlinks.json` (irmão de `mysplit/`) |
+| **Host compartilhado** | `apps.mabesi.dev` serve vários apps (`cadrimil`, `geana`, `ocrio`, `rdsim`, `mysplit`). O `assetlinks.json` é único para o host | Array com um statement por app Android. O do mysplit usa `pathPrefix: /mysplit` para não reivindicar URLs dos outros |
+| **Fingerprint do Play App Signing** | Se o app é distribuído pela Play Store, o Google **re-assina** o AAB. O certificado que vale é o do *Play App Signing*, não o upload key | Copiar em Play Console → Setup → App signing. É a causa nº 1 de "funciona local, não funciona em produção" |
+| **Jekyll ignora pastas com ponto** | O repo `apps` **não tem** `.nojekyll` nem `_config.yml`, então o Jekyll roda no default e descarta `.well-known/` | Adicionar `.nojekyll` na raiz (verificado: nenhuma página usa Liquid ou front matter, então é seguro) |
+| **Rota dinâmica em hospedagem estática** | `/mysplit/join/<token>` não existe como arquivo | Usar `/mysplit/join.html?t=<token>` (um arquivo só) |
+| **Fingerprint do dev client** | Debug e release assinam com certificados diferentes | Incluir **os dois** SHA-256 no `assetlinks.json` durante os testes |
+| **Content-type** | O Android exige `application/json` no assetlinks | Verificar com `curl -I` após publicar |
+| **Intent filter ausente no dev client** | O APK instalado hoje não declara `autoVerify`; o link abriria o navegador | Novo build (dev e produção) depois de mexer no `app.config.ts` |
+
+#### Estado verificado (2026-11-24)
+
+| Verificação | Resultado |
+|---|---|
+| DNS | `185.199.108-111.153` (GitHub Pages) — direto, sem redirect |
+| Raiz | `HTTP/2 200`, `server: GitHub.com`, 0 redirects |
+| CNAME do repo `apps` | `apps.mabesi.dev` ✅ |
+| Site do mysplit | `https://apps.mabesi.dev/mysplit/` → **200** |
+| Política de privacidade | `https://apps.mabesi.dev/mysplit/privacy_policy.html` → **200** |
+| `assetlinks.json` | **404** — precisa criar na raiz do repo `apps` |
+| `join.html` | **404** — precisa criar em `mysplit/` |
+| `.nojekyll` | **ausente** — necessário |
+| *Enforce HTTPS* | ✅ **ativado** — `http://` agora responde `301 → https://` |
+| HSTS | ausente (não bloqueia App Links; pode ser adicionado depois) |
+
+#### Estrutura a criar no repo `apps`
+
+```
+apps/                          ← raiz do host apps.mabesi.dev
+├── .nojekyll                  ← NOVO (libera pastas com ponto)
+├── .well-known/
+│   └── assetlinks.json        ← NOVO (verificação do host)
+├── mysplit/
+│   ├── index.html             ← existente
+│   ├── privacy_policy.html    ← existente
+│   └── join.html              ← NOVO (página de fallback do convite)
+└── … (cadrimil, geana, ocrio, rdsim)
+```
+
+`assetlinks.json` de exemplo (array — um statement por app Android do host):
+
+```json
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.mabesi.mysplit",
+      "sha256_cert_fingerprints": [
+        "AA:BB:…(Play App Signing)",
+        "CC:DD:…(dev client)"
+      ]
+    }
+  }
+]
+```
+
+**Conclusão:** não é preciso converter nada no domínio nem mexer no repo do app para a parte web — basta criar 3 arquivos no repo `apps` e rebuildar o app com os `intentFilters`.
+
+**Custo:** ~meio dia de infra + 1 build. Sem backend, sem banco novo.
+
+#### Configuração externa necessária
+
+| Onde | Necessário? | O quê |
+|---|---|---|
+| **Play Store** | Não para o link | Nenhuma aprovação, review ou permissão. Só **obter** o SHA-256 do Play App Signing |
+| **Firebase** | Não | Nenhuma mudança. A página não fala com o Firebase. As regras de `invites` (Etapa 3c) são independentes disso |
+| **Firebase Hosting** | Não | Você usa domínio próprio; não precisa ativar |
+| **Apple Developer** | Só para iOS | US$ 99/ano + capability Associated Domains (só se lançar iOS) |
+| **Custos de infra** | ~R$ 0 | GitHub Pages/Cloudflare Pages free; domínio já é seu; Firestore: 1 leitura por validação, dentro do free tier |
+
+**Riscos e limites do Modo A:**
+
+- **Preview do link:** WhatsApp/Telegram buscam a URL para gerar prévia. Se a página mostrar o nome do grupo, esse nome vaza para o preview. Recomendação: preview genérico ("Você foi convidado para um grupo no MySplit"); o nome aparece dentro do app.
+- **Token em log de servidor:** a URL contém o token. A página não deve registrar o path; e o token expira + tem limite de usos, então um log vazado não vira acesso permanente.
+- **Verificação silenciosa:** se o `assetlinks.json` estiver errado, o Android **não** abre o app e cai na página, sem erro visível. Testar com `adb shell pm get-app-links com.mabesi.mysplit`.
+- **`mysplit://` não resolve isso:** WhatsApp e Telegram não tornam esquema customizado clicável. Só `https` é linkificado por padrão. O custom scheme continua útil como fallback dentro da página, nunca como o link principal.
+
+#### Modo B — código para colar (o que existe hoje, com token)
+
+```
+Dono toca "Compartilhar" ──► copia o token + Share.share com texto
+Convidado cola no campo "Entrar" ──► mesmo fluxo
+```
+
+- **Custo:** zero infra, zero build.
+- **Vantagem:** funciona em qualquer canal, inclusive SMS e canais que quebram links.
+- **Desvantagem:** dois passos para o usuário (copiar/colar).
+
+#### Recomendação: os dois, em fases
+
+1. **Etapa 3c (agora):** token + Modo B. Já entrega expiração e revogação, sem depender de build nem de hospedagem.
+2. **Etapa 3d (antes do build de produção):** Modo A — conversão do domínio, página, `assetlinks.json`, `intentFilters`. O token é o mesmo; o link é uma camada de entrega por cima.
+3. **Build de produção** já sai com os dois modos funcionando.
+
+Como o link clicável foi definido como **requisito de lançamento**, a Etapa 3d entra no caminho crítico: o AAB de produção não deve ser gerado antes dela, porque `intentFilters` é configuração nativa e não chega por OTA.
+
+### Parâmetros definidos (2026-11-24)
+
+| Parâmetro | Valor |
+|---|---|
+| Validade padrão | **48 h** |
+| Opções no seletor | **48 h · 24 h · 12 h · 6 h** *(assumido incluir 48 no seletor para o padrão ser reselecionável — confirmar)* |
+| Usos por convite | **seletor de 1 a 5** |
+| Reutilização | ao tocar "Compartilhar", reusa convite ativo; se não houver, cria com os padrões acima |
+| Revogação | a qualquer momento, pelo dono, em Ajustes |
+
+### Tamanho do token
+
+| Opção | Bytes | Caracteres | Entropia | Observação |
+|---|---|---|---|---|
+| ID atual | — (Math.random, base36) | 26 | ~100 bits nominais, **RNG fraco** | não expira, não revoga |
+| Token proposto | 16 | **22** (base64url) | 128 bits CSPRNG | **mais curto que o ID atual** |
+| Token longo | 32 | 43 | 256 bits | exagero para convite |
+
+Recomendação: **16 bytes / 22 caracteres**. É menor que os 26 atuais, cabe no campo e no QR, e 128 bits tornam força bruta inviável — ainda mais com expiração.
+
+### Política de reutilização no botão "Compartilhar"
+
+Para não criar um convite novo a cada toque:
+
+- Se existe convite ativo (não expirado, não revogado, `uses < maxUses`), **reutiliza**.
+- Senão, cria um novo com o padrão escolhido (7 dias, 1 uso).
+- Em Ajustes → "Convites ativos": ver validade, copiar de novo, revogar, criar novo.
+
+### Regras (esboço)
+
+```js
+match /invites/{token} {
+  allow get: if signedIn();                       // o token é a capability, curto e revogável
+  allow list: if false;                           // sem enumeração
+
+  allow create: if signedIn()
+    && request.resource.data.keys().hasOnly(
+         ['groupId','groupName','createdBy','createdAt','expiresAt','maxUses','uses','revoked'])
+    && request.resource.data.createdBy == uid()
+    && uid() in get(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+                .data.activeMemberIds              // só membro ativo convida
+    && request.resource.data.expiresAt > request.time
+    && request.resource.data.uses == 0
+    && request.resource.data.maxUses >= 1
+    && request.resource.data.maxUses <= 100
+    && request.resource.data.revoked == false;
+
+  allow update: if signedIn()
+    && resource.data.createdBy == uid()
+    && request.resource.data.diff(resource.data).affectedKeys()
+         .hasOnly(['revoked','uses'])
+    && (!request.resource.data.revoked || request.resource.data.revoked == true);
+
+  allow delete: if signedIn() && resource.data.createdBy == uid();
+}
+```
+
+No branch de self-join de `groups/{id}`, adicionar:
+
+```js
+let inv = get(/databases/$(database)/documents/invites/$(request.resource.data.joinToken)).data;
+inv.groupId == groupId
+  && inv.revoked == false
+  && inv.expiresAt > request.time
+  && inv.uses < inv.maxUses
+```
+
+`joinToken` entra na lista `hasOnly` **apenas** do branch `canSelfJoin`. Ele fica gravado no doc do grupo — inofensivo, porque já foi consumido, expira e não dá nenhum privilégio extra.
+
+### App
+
+| Peça | Mudança |
+|---|---|
+| `services/InviteService.ts` (novo) | `createInvite(groupId, {expiresIn, maxUses})`, `getOrCreateActiveInvite(groupId)`, `getInvite(token)`, `revokeInvite(token)`, `joinWithToken(token, name)` |
+| `app/group/settings.tsx` | `handleShareGroup` passa a copiar o **token** em vez do ID e a usar `getOrCreateActiveInvite`; nova seção "Convites ativos" (validade, copiar, revogar, criar novo) |
+| `app/index.tsx` | Campo "Entrar" aceita token **ou** ID antigo (compatibilidade) — mesmo input, mesmo paste |
+| `i18n/translations.ts` | Textos de compartilhamento trocam "ID" por "código"; chaves novas para validade/revogação |
+| `app/_layout.tsx` | Nenhuma mudança obrigatória. Se o usuário quiser link clicável no futuro, `mysplit://join?t=` continua suportado |
+| `types/index.ts` | `Invite` |
+
+### Compatibilidade e migração
+
+1. **Sem migração de dados:** `invites` é coleção nova; grupos existentes não mudam.
+2. **Convites antigos** (ID puro) continuam funcionando por uma versão, para não quebrar links já enviados no WhatsApp.
+3. **Rollback:** desligar a geração de tokens via flag (`EXPO_PUBLIC_INVITE_TOKENS=false`) e manter o caminho por ID.
+4. **Custo:** o `get()` dentro de regra conta como leitura cobrada; com um convite por grupo e expiração, o volume é irrelevante.
+
+### Custo
+
+~1 etapa (2 commits: regras + app), sem backend e sem mudança de layout — só a seção nova em Ajustes e a troca do valor copiado.
+
+---
+
+## Anexo B — App Check: o problema e as soluções
+
+### O problema, em uma frase
+
+A configuração do Firebase (incluindo a `apiKey`) é **pública por design** e vai dentro do APK. Qualquer pessoa consegue extraí-la e falar com o seu Firestore **sem instalar o seu app** — usando um script Python/Node. As regras continuam valendo, mas elas não distinguem "seu app" de "um script".
+
+### O que isso permite hoje
+
+| Ataque | Como | Efeito prático |
+|---|---|---|
+| **Encher as vagas do grupo** | Com o ID e ~99 contas anônimas, cada uma faz self-join como `pending` até `members.size() == 100` | Membros legítimos recebem `permission-denied`; o dono precisa rejeitar 99 na mão; o atacante reenche depois |
+| **Queimar cota/custo** | Criar milhares de contas e writes | Fatura e limites do projeto |
+| **Oráculo de IDs** | `get` responde "existe/não existe" | Ajuda a confirmar IDs obtidos por outros meios |
+
+Importante: o atacante **não consegue** ler grupos sem o ID, nem listar a coleção (`allow list` está bem restrita). O risco é **griefing e custo**, não vazamento em massa.
+
+### As três camadas (independentes, podem ser combinadas)
+
+**Camada 1 — Restringir a API key no Google Cloud (grátis, sem build, ~10 min)**
+Em GCP → APIs & Services → Credentials → sua key → *Application restrictions*: Android apps → package `com.mabesi.mysplit` + SHA-1 do certificado de release. Efeito: a key deixa de funcionar fora do seu APK. Não é perfeito (a key continua no APK e pode ser usada por um app modificado), mas corta 90% dos scripts triviais.
+
+**Camada 2 — App Check com Play Integrity (grátis no volume inicial, exige novo build + console)**
+O app passa a anexar a cada request um token assinado pelo Google provando "isto veio do APK `com.mabesi.mysplit`, assinado com este certificado, num dispositivo íntegro". No Firestore você liga *enforcement*: request sem token válido → `permission-denied`. Efeito: scripts e clients não-oficiais param de funcionar de verdade. Custo: precisa de build EAS novo e, se ligar enforcement cedo, **quebra dev clients antigos** — por isso a recomendação é depois do lançamento.
+
+**Camada 3 — Limites nas próprias regras (grátis, sem build)**
+- `canSelfJoin`: `members.size() < 50` em vez de 100.
+- Exigir **token de convite** (Anexo A) para entrar — resolve o DoS por outro caminho, e melhor.
+- Opcional: contador por uid para limitar criações por hora.
+
+### Recomendação
+
+| Quando | O quê |
+|---|---|
+| **Agora** (junto da Etapa 3) | Camada 1 (GCP) + Camada 3 (limite de 50). Zero risco, sem build. |
+| **Junto da Etapa 3c** | Token de convite — torna o ataque de encher vagas inviável mesmo sem App Check. |
+| **Pós-lançamento** | Camada 2 (Play Integrity), depois de estabilizar o build de produção. |
+
+Se você quiser App Check **antes** do lançamento, é viável: exige conta no Play Console com o app já publicado em teste interno (Play Integrity precisa disso), um build novo e teste com enforcement desligado primeiro. É uma etapa extra de ~1 dia, não um bloqueador.

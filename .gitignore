@@ -43,3 +43,9 @@ yarn-error.*
 
 # Secrets
 manage_secrets.sh
+
+# Local knowledge graph output (graphify)
+graphify-out/
+
+# Test coverage output
+coverage/
