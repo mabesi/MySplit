@@ -43,7 +43,7 @@ interface GroupContextType {
     isLoading: boolean;
     createGroup: (name: string, userName: string, currency?: string) => Promise<string>;
     getGroup: (groupId: string) => Promise<Group | null>;
-    joinGroup: (groupId: string, userName?: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean }>;
+    joinGroup: (groupId: string, userName?: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean }>;
     addExpense: (title: string, amount: number, paidBy: string, splitAmong: string[], date?: number, dateString?: string, options?: { settlement?: boolean }) => Promise<void>;
     addMember: (name: string) => Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'error' }>;
     removeMember: (memberId: string) => Promise<void>;
@@ -62,6 +62,18 @@ const GroupContext = createContext<GroupContextType | undefined>(undefined);
 
 export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [currentGroup, setCurrentGroup] = useState<Group | null>(null);
+    // Mirror of `currentGroup` kept in sync synchronously on every local
+    // mutation. Two mutations fired in the same tick (approve two members,
+    // delete two expenses) used to read the same stale closure and the second
+    // one overwrote the first in the UI and in LocalGroupStore.
+    const currentGroupRef = useRef<Group | null>(null);
+    useEffect(() => {
+        currentGroupRef.current = currentGroup;
+    }, [currentGroup]);
+    const commitGroup = useCallback((updated: Group) => {
+        currentGroupRef.current = updated;
+        setCurrentGroup(updated);
+    }, []);
     const [myGroups, setMyGroups] = useState<string[]>([]);
     const [userId, setUserId] = useState<string>('');
     const userIdRef = useRef(userId);
@@ -609,7 +621,12 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     payload: pendingMember
                 });
             } else {
-                setCurrentGroup(group);
+                // Not a member and no name supplied: this is a "preview" call
+                // (for example opening /group/:id from a link). Pretending the
+                // user joined here used to add the group to `myGroups`; the
+                // next snapshot then removed it and ejected the user. Report
+                // the missing name so the caller can route to the join form.
+                return { success: false, status: 'needs_name' as const };
             }
 
             addToMyGroups(group.id);
@@ -784,16 +801,17 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             createdBy: userId || 'offline-user'
         };
 
+        const base = currentGroupRef.current ?? currentGroup;
         const updatedGroup = {
-            ...currentGroup,
-            expenses: [...currentGroup.expenses, newExpense],
+            ...base,
+            expenses: [...base.expenses, newExpense],
             updatedAt: Date.now()
         };
 
         // Save locally and enqueue the server write
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('expense-add'),
@@ -827,16 +845,17 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             virtual: true
         };
 
+        const base = currentGroupRef.current ?? currentGroup;
         const updatedGroup = withMemberIds({
-            ...currentGroup,
-            members: [...currentGroup.members, newMember],
+            ...base,
+            members: [...base.members, newMember],
             updatedAt: Date.now()
         });
 
         // Save locally and enqueue the server write
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('member-add'),
@@ -859,12 +878,13 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         // Same transformation used by the server transaction: expenses paid by
         // the member are removed and their ID disappears from splitAmong.
-        const updatedGroup = applyMemberRemoval(currentGroup, memberId);
-        if (updatedGroup === currentGroup) return;
+        const base = currentGroupRef.current ?? currentGroup;
+        const updatedGroup = applyMemberRemoval(base, memberId);
+        if (updatedGroup === base) return;
 
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('member-remove'),
@@ -878,15 +898,16 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const deleteExpense = async (expenseId: string) => {
         if (!currentGroup) return;
 
+        const base = currentGroupRef.current ?? currentGroup;
         const updatedGroup = {
-            ...currentGroup,
-            expenses: currentGroup.expenses.filter(e => e.id !== expenseId),
+            ...base,
+            expenses: base.expenses.filter(e => e.id !== expenseId),
             updatedAt: Date.now()
         };
 
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('expense-delete'),
@@ -929,15 +950,16 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const groupId = currentGroup.id;
 
         // Save locally with the URI immediately
+        const base = currentGroupRef.current ?? currentGroup;
         const updatedGroup = {
-            ...currentGroup,
+            ...base,
             imageUrl: uri,
             updatedAt: Date.now()
         };
 
         pendingGroups.current.add(groupId);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         logger.debug(`[UpdateImage] Saved thumbnail locally for group ${groupId}`);
 
@@ -958,15 +980,16 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (currentGroup.currency === normalized) return;
 
 
+        const base = currentGroupRef.current ?? currentGroup;
         const updatedGroup = {
-            ...currentGroup,
+            ...base,
             currency: normalized,
             updatedAt: Date.now()
         };
 
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('group-currency'),
@@ -980,19 +1003,20 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const approveMember = async (memberId: string): Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'not_found' | 'error' }> => {
         if (!currentGroup) return { success: false, status: 'error' };
 
+        const base = currentGroupRef.current ?? currentGroup;
         // Apply the same rule as the server: only a single virtual member with
         // the same name may be assumed. Real accounts and other requests block
         // the approval; the participant must choose another name.
-        const plan = prepareMemberApproval(currentGroup, memberId);
+        const plan = prepareMemberApproval(base, memberId);
         if (!plan.ok) {
             return { success: false, status: plan.reason };
         }
 
-        const updatedGroup = applyMemberApproval(currentGroup, memberId, plan.mergeMemberId);
+        const updatedGroup = applyMemberApproval(base, memberId, plan.mergeMemberId);
 
         pendingGroups.current.add(currentGroup.id);
         await saveGroupLocally(updatedGroup);
-        setCurrentGroup(updatedGroup);
+        commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: `status-${currentGroup.id}-${memberId}`,

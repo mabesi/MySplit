@@ -6,6 +6,21 @@
  * separators are treated as thousands separators. Returns null for invalid
  * input instead of silently truncating it.
  */
+/**
+ * A thousands-separated integer part is only valid when the groups follow the
+ * 1-3 digits + N×(exactly 3 digits) shape, e.g. "1.234.567". Without this check
+ * `1.234.56,7` was accepted as 123456.7.
+ */
+function isValidGrouping(integerPart: string, separator: string): boolean {
+    if (!/^\d+([.,]\d+)*$/.test(integerPart)) return false;
+
+    const groups = integerPart.split(separator);
+    if (groups.length === 1) return true;
+    if (!/^\d{1,3}$/.test(groups[0])) return false;
+
+    return groups.slice(1).every(group => /^\d{3}$/.test(group));
+}
+
 function normalizeAmountString(input: string): string | null {
     const value = input.trim().replace(/\s/g, '');
     if (!value) return null;
@@ -18,13 +33,22 @@ function normalizeAmountString(input: string): string | null {
     let normalized: string;
 
     if (commaCount > 0 && dotCount > 0) {
-        // Both separators present: the last one is the decimal separator.
+        // Both separators present: the last one is the decimal separator and the
+        // other one must be a well-formed thousands separator.
         if (lastComma > lastDot) {
             if (commaCount !== 1) return null;
-            normalized = value.replace(/\./g, '').replace(',', '.');
+            const integerPart = value.slice(0, lastComma);
+            const fractionPart = value.slice(lastComma + 1);
+            if (!/^\d+$/.test(fractionPart)) return null;
+            if (!isValidGrouping(integerPart, '.')) return null;
+            normalized = `${integerPart.replace(/\./g, '')}.${fractionPart}`;
         } else {
             if (dotCount !== 1) return null;
-            normalized = value.replace(/,/g, '');
+            const integerPart = value.slice(0, lastDot);
+            const fractionPart = value.slice(lastDot + 1);
+            if (!/^\d+$/.test(fractionPart)) return null;
+            if (!isValidGrouping(integerPart, ',')) return null;
+            normalized = `${integerPart.replace(/,/g, '')}.${fractionPart}`;
         }
     } else if (commaCount > 1) {
         // Only commas: accept 1,234,567 but reject 1,2,3.

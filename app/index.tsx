@@ -22,22 +22,31 @@ const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
 
     useEffect(() => {
         let unsubscribe: (() => void) | undefined;
+        let cancelled = false;
 
         const load = async () => {
             try {
                 // Try to load initial data (works from cache if offline)
                 const g = await getGroup(groupId);
+                if (cancelled) return;
                 if (g) {
                     setGroup(g);
                 }
             } catch (error) {
+                if (cancelled) return;
                 logger.debug(`Could not load group ${groupId} initially (might be offline):`, error);
                 // Don't fail - subscription will provide data
             }
 
+            // The component may have unmounted while `getGroup` was in flight;
+            // subscribing after the cleanup already ran would leak a Firestore
+            // listener for the lifetime of the app.
+            if (cancelled) return;
+
             // Subscribe for updates (works with cache)
             try {
                 unsubscribe = subscribeToGroup(groupId, (updatedGroup) => {
+                    if (cancelled) return;
                     setGroup(updatedGroup);
                 });
             } catch (error) {
@@ -47,6 +56,7 @@ const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
         load();
 
         return () => {
+            cancelled = true;
             if (unsubscribe) unsubscribe();
         };
         // The context helpers are recreated on provider renders; subscribing

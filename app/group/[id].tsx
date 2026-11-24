@@ -80,6 +80,11 @@ export default function GroupDetails() {
                     i18n.t('groupNotFound') || 'Group not found',
                     [{ text: 'OK', onPress: () => router.replace('/') }]
                 );
+            } else if (res.status === 'needs_name') {
+                // The visitor is not a member yet. Send them to the join form
+                // with the group ID prefilled instead of showing the group for
+                // a moment and then being ejected by the snapshot.
+                router.replace({ pathname: '/', params: { joinGroupId: id } });
             } else if (res.status === 'error') {
                 Alert.alert(
                     i18n.t('error') || 'Error',
