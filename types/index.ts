@@ -7,6 +7,24 @@ export interface Member {
     // Manual members created by the group owner. A real account can assume one
     // same-name virtual member when the owner approves the join request.
     virtual?: boolean;
+    // Token of the invite used by this member to join. Stored so Firestore
+    // Rules can validate the invite server-side once they are locked down.
+    // Ignored by the app.
+    inviteToken?: string;
+}
+
+export interface Invite {
+    /** Token is also the document id. */
+    id: string;
+    groupId: string;
+    /** Denormalized so the join screen can show the group before membership. */
+    groupName: string;
+    createdBy: string;
+    createdAt: number;
+    expiresAt: number;
+    maxUses: number;
+    uses: number;
+    revoked: boolean;
 }
 
 export interface Expense {

@@ -62,18 +62,37 @@ service cloud.firestore {
         normalizedName(data.members[0].name) == normalizedName(candidate);
     }
 
+    /**
+     * Invites are short-lived capabilities. The token travels in the joining
+     * member so a single rule can validate it without a second collection read
+     * from the client.
+     */
+    function hasValidInvite(member, groupId) {
+      let token = member.get('inviteToken', '');
+      let path = /databases/$(database)/documents/invites/$(token);
+      return token is string &&
+        token.size() == 22 &&
+        exists(path) &&
+        get(path).data.groupId == groupId &&
+        get(path).data.revoked == false &&
+        get(path).data.expiresAt > request.time.toMillis() &&
+        get(path).data.uses < get(path).data.maxUses;
+    }
+
     // ---------------------------------------------------------------------
     // Shape validation
     // ---------------------------------------------------------------------
 
     function validMember(m) {
       return m.keys().hasAll(['id', 'name']) &&
+        m.keys().hasOnly(['id', 'name', 'email', 'avatarUrl', 'status', 'virtual', 'inviteToken']) &&
         m.id is string && m.id.size() > 0 && m.id.size() <= 128 &&
         m.name is string && normalizedName(m.name).size() > 0 && m.name.size() <= 100 &&
         (!('status' in m) || m.status in ['active', 'pending']) &&
         (!('virtual' in m) || m.virtual is bool) &&
         (!('email' in m) || m.email is string) &&
-        (!('avatarUrl' in m) || m.avatarUrl is string);
+        (!('avatarUrl' in m) || m.avatarUrl is string) &&
+        (!('inviteToken' in m) || (m.inviteToken is string && m.inviteToken.size() == 22));
     }
 
     function validExpense(e) {
@@ -201,11 +220,16 @@ service cloud.firestore {
         request.resource.data.members is list &&
         request.resource.data.members.size() == oldData.members.size() + 1 &&
         request.resource.data.members.size() <= 100 &&
+        // The owner entry is fixed at index 0. Without this, a joiner could put
+        // itself first and permanently break every owner-only update.
+        request.resource.data.members[0] == oldData.members[0] &&
+        newIds[0] == oldData.ownerId &&
         validMember(added[0]) &&
         added[0].id == uid() &&
         added[0].get('status', 'active') == 'pending' &&
         added[0].get('virtual', false) == false &&
         !isOwnerName(oldData, added[0].name) &&
+        hasValidInvite(added[0], request.resource.data.id) &&
         sameCurrency(oldData) &&
         newIds is list &&
         newIds.toSet().size() == newIds.size() &&
@@ -230,6 +254,8 @@ service cloud.firestore {
         request.resource.data.members is list &&
         request.resource.data.members.size() == oldData.members.size() + 1 &&
         request.resource.data.members.size() <= 100 &&
+        request.resource.data.members[0] == oldData.members[0] &&
+        newIds[0] == oldData.ownerId &&
         validMember(member) &&
         !(member.id in oldIds) &&
         !isOwnerName(oldData, member.name) &&
@@ -360,7 +386,15 @@ service cloud.firestore {
       let currencySame = sameCurrency(oldData);
       let owner = isOwner(oldData);
 
-      return signedIn() && metaOk && validUpdatedAt() && (
+      return signedIn() &&
+        // Every update branch must keep the document shape bounded: without
+        // this an appending member could store arbitrary fields (up to ~1 MiB)
+        // and push legitimate writes over the document limit.
+        request.resource.data.keys().hasAll(oldData.keys()) &&
+        request.resource.data.keys().hasOnly(
+          oldData.keys().concat(['updatedAt', 'memberIds', 'activeMemberIds', 'imageUrl', 'currency'])
+        ) &&
+        metaOk && validUpdatedAt() && (
         (owner && (
           (summarySame && currencySame && canManageMembers(oldData, addedM)) ||
           (membersSame && expensesSame && currencySame && canUpdateSummary(oldData)) ||
@@ -422,6 +456,63 @@ service cloud.firestore {
       allow update: if canUpdate(resource.data);
 
       allow delete: if isOwner(resource.data);
+    }
+
+    // ---------------------------------------------------------------------
+    // Invites
+    // ---------------------------------------------------------------------
+    //
+    // A token is a capability: holding it is enough to read the invite, which
+    // is required to show the group name and validity before joining. It is
+    // short lived, single-use by default and revocable, so leaking one is not
+    // permanent. Listing is closed to prevent enumeration.
+    match /invites/{token} {
+      allow get: if signedIn();
+      // Listing is allowed only for the caller's own invites, and the query
+      // must be constrained by `createdBy` for Firestore to accept it. This
+      // keeps enumeration closed while letting the owner manage their invites.
+      allow list: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly([
+          'groupId', 'groupName', 'createdBy', 'createdAt',
+          'expiresAt', 'maxUses', 'uses', 'revoked'
+        ]) &&
+        request.resource.data.createdBy == uid() &&
+        request.resource.data.groupId is string &&
+        request.resource.data.groupName is string &&
+        request.resource.data.groupName.size() > 0 &&
+        request.resource.data.groupName.size() <= 200 &&
+        request.resource.data.createdAt is int &&
+        request.resource.data.expiresAt is int &&
+        request.resource.data.expiresAt > request.time.toMillis() &&
+        request.resource.data.maxUses is int &&
+        request.resource.data.maxUses >= 1 &&
+        request.resource.data.maxUses <= 5 &&
+        request.resource.data.uses == 0 &&
+        request.resource.data.revoked == false &&
+        // Only an active member of that group can hand out invites.
+        uid() in get(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+          .data.activeMemberIds;
+
+      // Two legitimate updates: the guest consuming one use, or the creator
+      // revoking the invite.
+      allow update: if signedIn() && (
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses']) &&
+          request.resource.data.uses == resource.data.uses + 1 &&
+          resource.data.revoked == false &&
+          resource.data.expiresAt > request.time.toMillis() &&
+          resource.data.uses < resource.data.maxUses
+        ) ||
+        (
+          resource.data.createdBy == uid() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']) &&
+          request.resource.data.revoked == true
+        )
+      );
+
+      allow delete: if signedIn() && resource.data.createdBy == uid();
     }
   }
 }

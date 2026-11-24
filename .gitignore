@@ -49,3 +49,7 @@ graphify-out/
 
 # Test coverage output
 coverage/
+
+# Firebase emulator artifacts
+firestore-debug.log
+ui-debug.log

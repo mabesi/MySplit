@@ -109,6 +109,25 @@
 
 **Risco:** **médio-alto** — se as regras deployadas divergirem do repo, o deploy pode bloquear escritas legítimas. Mitigação: diff das regras atuais no console antes do deploy; deploy em horário de baixa; rollback = restaurar a versão anterior no console.
 
+### Estado da execução (2026-11-24)
+
+**Feito:**
+- `firebase.json`, `.firebaserc` (projeto `mysplit-c5132`) e `firestore.indexes.json` criados.
+- `firebase-tools@15.37.0` como devDependency (base para deploy via CI).
+- `firestore.rules` completo:
+  - **`invites`**: `get` para autenticado, `list` fechado, `create` só por membro ativo do grupo, `maxUses` 1–5, validade futura; `update` só para consumir 1 uso ou o criador revogar; `delete` só pelo criador.
+  - **S1**: `members[0]` e `memberIds[0]` fixados em `canSelfJoin` e `canAppendMember` (fecha o lockout do dono).
+  - **S2**: `canUpdate` exige `keys().hasAll(oldData.keys())` + `hasOnly(oldData.keys() + [updatedAt, memberIds, activeMemberIds, imageUrl, currency])`.
+  - **`validMember`** passa a usar `keys().hasOnly` e valida `inviteToken` (22 chars).
+  - **Self-join exige convite válido** via `hasValidInvite()` — o ID do grupo deixa de servir para entrar.
+
+**Bloqueios:**
+- `firebase login` expirado → **deploy exige login interativo** (navegador).
+- Emulador não roda: firebase-tools 15 exige **Java 21+**; a máquina tem Java 17.
+- Sem o emulador, a validação de sintaxe acontece no próprio deploy (atômico: regra inválida é rejeitada e nada muda).
+
+**Consequência funcional:** entrar em grupo por ID puro deixa de funcionar. O app retorna `invite_required` com mensagem orientando pedir um código. Como o app ainda não tem base instalada, não há links legados em circulação.
+
 ---
 
 ## Etapa 3 — Correções de segurança no app `[SEM MUDANÇA VISÍVEL]`
@@ -175,6 +194,31 @@ Ver **Anexo A** para o desenho completo. Resumo do que será feito:
 **Canal de entrega:** token no Share sheet. O modo "colar código" (Modo B) já funciona sem build; o link clicável (Modo A) entra na Etapa 3d.
 
 **Aceite:** convite expirado é recusado; convite revogado é recusado; `maxUses` respeitado; ID antigo ainda entra; teste no device.
+
+### Resultado parcial (2026-11-24)
+
+| Entregue | Arquivo |
+|---|---|
+| Tipo `Invite` + `Member.inviteToken` | `types/index.ts` |
+| Serviço: token CSPRNG, `buildInvite`, `isInviteUsable`, CRUD, `consumeInvite` | `services/InviteService.ts` |
+| `joinGroupWithToken` + `inviteToken` no membro pendente | `context/GroupContext.tsx` |
+| Campo "Entrar" aceita token **ou** ID legado; navega pelo id resolvido | `app/index.tsx` |
+| Compartilhar gera/reusa convite; seção "Convites ativos" com validade, usos e revogar | `app/group/settings.tsx` |
+| 13 chaves novas × 3 locales | `i18n/translations.ts` |
+| 14 testes (token, formato, validade, revogação, usos) | `services/__tests__/InviteService.test.ts` |
+
+Verificado no device: a seção renderiza com chips 48/24/12/6 h e usos 1–5, o padrão é 48h/1 uso.
+
+**Bloqueios encontrados no teste real (2):**
+
+1. **`invites` é negado pelas regras em produção.** O teste retornou `permission-denied` ao criar o convite. O Firestore **nega por padrão** qualquer caminho não declarado, então "regras abertas" não cobre a coleção nova. Para testar ponta a ponta é preciso adicionar ao ruleset deployado:
+   ```js
+   match /invites/{token} {
+     allow read, write: if request.auth != null;
+   }
+   ```
+   (aditivo: não altera `groups`). Requer `firebase deploy --only firestore:rules`.
+2. **`expo-crypto` não existe no dev client instalado.** O app quebrava ao abrir. Mitigação aplicada: sonda `requireOptionalNativeModule('ExpoCrypto')` e, **só em dev**, usa fallback inseguro com aviso no log. Em produção o módulo é obrigatório (`throw` se faltar). O build definitivo precisa incluir `expo-crypto`.
 
 ---
 
@@ -387,10 +431,10 @@ Etapa 7 (i18n/estados) ───────────────────
 |---|---|---|---|
 | 0 | ✅ concluída | 2026-11-24 | jest-expo + RNTL + mock AsyncStorage + CI; 27 testes verdes; baseline de cobertura 5,87% |
 | 1 | ⏳ aguardando | — | |
-| 2 | ⏳ aguardando | — | |
+| 2 | ✅ concluída | 2026-11-24 | Regras completas deployadas em `mysplit-c5132`; validado no device |
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
-| 3c | ⏳ aguardando | — | convites com token (Anexo A) — aprovado o conceito, falta autorizar execução |
+| 3c | 🟡 parcial | 2026-11-24 | Código + UI + regras deployadas; criar/listar convite validado no device; entrada por token falta teste com 2ª conta |
 | 3d | ⏳ aguardando | — | **bloqueador do lançamento**: App Links + página + conversão do domínio |
 | 4 | ⏳ aguardando | — | |
 | 5 | ⏳ aguardando | — | |

@@ -10,6 +10,17 @@ import i18n from '../../i18n/translations';
 import { ScreenWrapper } from '../../components/ScreenWrapper';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import {
+    DEFAULT_INVITE_MAX_USES,
+    DEFAULT_INVITE_TTL_HOURS,
+    INVITE_MAX_USES_OPTIONS,
+    INVITE_TTL_HOURS_OPTIONS,
+    createInvite,
+    getInvitesForGroup,
+    isInviteUsable,
+    revokeInvite,
+} from '../../services/InviteService';
+import type { Invite } from '../../types';
 
 /**
  * Creates a small thumbnail. expo-image-manipulator is a native module, so it
@@ -48,6 +59,49 @@ export default function SettingsScreen() {
     const [showShareNotice, setShowShareNotice] = useState(false);
     const [pendingShareMessage, setPendingShareMessage] = useState<string | null>(null);
     const shareNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Invites: the share sheet sends a short-lived, revocable token instead of
+    // the permanent group id.
+    const [invites, setInvites] = useState<Invite[]>([]);
+    const [inviteTtlHours, setInviteTtlHours] = useState<number>(DEFAULT_INVITE_TTL_HOURS);
+    const [inviteMaxUses, setInviteMaxUses] = useState<number>(DEFAULT_INVITE_MAX_USES);
+    const [inviteBusy, setInviteBusy] = useState(false);
+
+    const groupId = currentGroup?.id;
+
+    // A ticking `now` keeps the remaining-time labels pure during render
+    // (Date.now() must not be called from the render body).
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 60_000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const loadInvites = React.useCallback(async () => {
+        if (!groupId || !userId) return;
+        try {
+            setInvites(await getInvitesForGroup(groupId, userId));
+        } catch (error) {
+            logger.warn('[Invites] Could not load invites:', error);
+        }
+    }, [groupId, userId]);
+
+    useEffect(() => {
+        if (!groupId || !userId) return;
+
+        let cancelled = false;
+        getInvitesForGroup(groupId, userId)
+            .then((result) => {
+                if (!cancelled) setInvites(result);
+            })
+            .catch((error) => {
+                logger.warn('[Invites] Could not load invites:', error);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [groupId, userId]);
 
     useEffect(() => () => {
         if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
@@ -130,30 +184,67 @@ export default function SettingsScreen() {
         }
     };
 
-    const handleShareGroup = async () => {
+    const handleShareGroup = async (forceNew = false) => {
+        if (!currentGroup) return;
+
         try {
-            // Copy group ID to clipboard first
-            await Clipboard.setStringAsync(currentGroup.id);
+            setInviteBusy(true);
+
+            // Reuse an active invite so repeated taps do not pile up tokens;
+            // "New invite" always creates a fresh one.
+            const active = forceNew ? undefined : invites.find((invite) => isInviteUsable(invite));
+            const invite = active ?? await createInvite({
+                groupId: currentGroup.id,
+                groupName: currentGroup.name,
+                createdBy: userId,
+                ttlHours: inviteTtlHours,
+                maxUses: inviteMaxUses,
+            });
+
+            await Clipboard.setStringAsync(invite.id);
+            await loadInvites();
+
+            const message = i18n.t('shareGroupMessage', { groupName: currentGroup.name });
+            const instructions = i18n.t('shareInstructions');
+
+            // Show the confirmation at the top of the screen so the share sheet
+            // (anchored to the bottom) does not cover it.
+            if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
+            setShowShareNotice(true);
+            shareNoticeTimer.current = setTimeout(() => {
+                shareNoticeTimer.current = null;
+                setShowShareNotice(false);
+            }, 12000);
+
+            // The share sheet is opened by the effect above, once the notice has
+            // been painted, so both appear at the same time.
+            setPendingShareMessage(`${message}\n\n${instructions}\n\n${invite.id}`);
         } catch (error) {
-            logger.error('Error copying group ID:', error);
-            return;
+            logger.error('Error creating invite:', error);
+            Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
+        } finally {
+            setInviteBusy(false);
         }
+    };
 
-        const message = i18n.t('shareGroupMessage', { groupName: currentGroup.name });
-        const instructions = i18n.t('shareInstructions') || 'Open MySplit app and use this Group ID to join:';
+    const handleRevokeInvite = async (token: string) => {
+        try {
+            await revokeInvite(token);
+            await loadInvites();
+        } catch (error) {
+            logger.error('Error revoking invite:', error);
+        }
+    };
 
-        // Show the confirmation at the top of the screen so the share sheet
-        // (anchored to the bottom) does not cover it.
-        if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
-        setShowShareNotice(true);
-        shareNoticeTimer.current = setTimeout(() => {
-            shareNoticeTimer.current = null;
-            setShowShareNotice(false);
-        }, 12000);
+    const activeInvites = invites.filter((invite) => isInviteUsable(invite, now));
 
-        // The share sheet is opened by the effect above, once the notice has
-        // been painted, so both appear at the same time.
-        setPendingShareMessage(`${message}\n\n${instructions}`);
+    const remainingLabel = (expiresAt: number, reference: number): string => {
+        const remaining = expiresAt - reference;
+        if (remaining <= 0) return i18n.t('hoursShort', { hours: 0 });
+        if (remaining < 60 * 60 * 1000) {
+            return `${Math.max(1, Math.floor(remaining / 60000))}min`;
+        }
+        return i18n.t('hoursShort', { hours: Math.floor(remaining / (60 * 60 * 1000)) });
     };
 
     const handleDeleteGroup = () => {
@@ -275,13 +366,104 @@ export default function SettingsScreen() {
 
                         <View style={styles.divider} />
 
-                        <TouchableOpacity style={styles.menuItem} onPress={handleShareGroup}>
+                        <TouchableOpacity style={styles.menuItem} onPress={() => handleShareGroup()}>
                             <View style={styles.menuIcon}>
                                 <Ionicons name="share-outline" size={20} color="#35b288" />
                             </View>
                             <Text style={styles.menuText}>{i18n.t('shareGroup') || 'Share Group'}</Text>
                             <Ionicons name="chevron-forward" size={20} color="#64748B" />
                         </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* Invites: section is about creating; the list has its own label. */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>{i18n.t('inviteSection')}</Text>
+                    <View style={styles.card}>
+                        <View style={styles.inviteRow}>
+                            <Text style={styles.inviteLabel}>{i18n.t('validFor')}</Text>
+                            <View style={styles.inviteChips}>
+                                {INVITE_TTL_HOURS_OPTIONS.map((hours) => (
+                                    <TouchableOpacity
+                                        key={`ttl-${hours}`}
+                                        style={[styles.chip, inviteTtlHours === hours && styles.chipActive]}
+                                        onPress={() => setInviteTtlHours(hours)}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: inviteTtlHours === hours }}
+                                        accessibilityLabel={i18n.t('hoursShort', { hours })}
+                                    >
+                                        <Text style={[styles.chipText, inviteTtlHours === hours && styles.chipTextActive]}>
+                                            {i18n.t('hoursShort', { hours })}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </View>
+
+                        <View style={styles.inviteRow}>
+                            <Text style={styles.inviteLabel}>{i18n.t('usesLabel')}</Text>
+                            <View style={styles.inviteChips}>
+                                {INVITE_MAX_USES_OPTIONS.map((uses) => (
+                                    <TouchableOpacity
+                                        key={`uses-${uses}`}
+                                        style={[styles.chip, inviteMaxUses === uses && styles.chipActive]}
+                                        onPress={() => setInviteMaxUses(uses)}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: inviteMaxUses === uses }}
+                                        accessibilityLabel={String(uses)}
+                                    >
+                                        <Text style={[styles.chipText, inviteMaxUses === uses && styles.chipTextActive]}>
+                                            {uses}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </View>
+
+                        <TouchableOpacity
+                            style={styles.menuItem}
+                            onPress={() => handleShareGroup(true)}
+                            disabled={inviteBusy}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18n.t('createInvite')}
+                        >
+                            <View style={styles.menuIcon}>
+                                <Ionicons name="add-circle-outline" size={20} color="#35b288" />
+                            </View>
+                            <Text style={styles.menuText}>{i18n.t('createInvite')}</Text>
+                            <Ionicons name="chevron-forward" size={20} color="#64748B" />
+                        </TouchableOpacity>
+
+                        {activeInvites.length > 0 && (
+                            <Text style={styles.subsectionTitle} accessibilityRole="header">
+                                {i18n.t('activeInvites')}
+                            </Text>
+                        )}
+
+                        {activeInvites.map((invite) => (
+                            <View key={invite.id} style={styles.inviteItem}>
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.inviteToken}>{invite.id}</Text>
+                                    <Text style={styles.inviteMeta}>
+                                        {i18n.t('inviteExpiresIn', { time: remainingLabel(invite.expiresAt, now) })}
+                                        {'  ·  '}
+                                        {i18n.t('inviteUsesLeft', { count: Math.max(0, invite.maxUses - invite.uses) })}
+                                    </Text>
+                                </View>
+                                <TouchableOpacity
+                                    onPress={() => handleRevokeInvite(invite.id)}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={i18n.t('revokeInvite')}
+                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                >
+                                    <Ionicons name="close-circle-outline" size={22} color="#EF4444" />
+                                </TouchableOpacity>
+                            </View>
+                        ))}
+
+                        {activeInvites.length === 0 && (
+                            <Text style={styles.inviteEmpty}>{i18n.t('noActiveInvites')}</Text>
+                        )}
                     </View>
                 </View>
 
@@ -360,6 +542,18 @@ const styles = StyleSheet.create({
     content: { flex: 1, padding: 16 },
     section: { marginBottom: 24 },
     sectionTitle: { fontSize: 14, fontWeight: '600', color: '#94A3B8', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
+    inviteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+    inviteLabel: { color: '#94A3B8', fontSize: 13 },
+    inviteChips: { flexDirection: 'row', gap: 8 },
+    chip: { paddingHorizontal: 12, minHeight: 32, justifyContent: 'center', borderRadius: 10, backgroundColor: '#334155' },
+    chipActive: { backgroundColor: '#4F46E5' },
+    chipText: { color: '#CBD5E1', fontSize: 13, fontWeight: '600' },
+    chipTextActive: { color: '#F8FAFC' },
+    inviteItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, marginTop: 12, borderTopWidth: 1, borderTopColor: '#334155' },
+    inviteToken: { color: '#F8FAFC', fontSize: 14, fontVariant: ['tabular-nums'] },
+    inviteMeta: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
+    subsectionTitle: { color: '#94A3B8', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 16, marginBottom: 4 },
+    inviteEmpty: { color: '#94A3B8', fontSize: 13, marginTop: 12 },
     card: { backgroundColor: '#1E293B', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#334155' },
     imageRow: { flexDirection: 'row', alignItems: 'center' },
     imagePlaceholder: { width: 64, height: 64, borderRadius: 20, backgroundColor: '#334155', justifyContent: 'center', alignItems: 'center', overflow: 'visible' },

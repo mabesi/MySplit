@@ -25,6 +25,7 @@ import { isValidDateInput, toDateInputValue } from '../utils/date';
 import { fromMinorUnits, normalizeCurrency, toMinorUnits } from '../utils/currency';
 import { getDeviceCurrency } from '../utils/deviceCurrency';
 import { SyncStatus } from '../utils/sync';
+import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteService';
 // @ts-ignore
 import { auth as firebaseAuth } from '../firebaseConfig';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
@@ -43,7 +44,8 @@ interface GroupContextType {
     isLoading: boolean;
     createGroup: (name: string, userName: string, currency?: string) => Promise<string>;
     getGroup: (groupId: string) => Promise<Group | null>;
-    joinGroup: (groupId: string, userName?: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean }>;
+    joinGroup: (groupId: string, userName?: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'invite_required' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean }>;
+    joinGroupWithToken: (token: string, userName: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'invite_required' | 'invite_invalid' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean; groupId?: string; groupName?: string }>;
     addExpense: (title: string, amount: number, paidBy: string, splitAmong: string[], date?: number, dateString?: string, options?: { settlement?: boolean }) => Promise<void>;
     addMember: (name: string) => Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'error' }>;
     removeMember: (memberId: string) => Promise<void>;
@@ -554,7 +556,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     // ========== JOIN GROUP ==========
-    const joinGroup = async (groupId: string, userName?: string) => {
+    const joinGroup = async (groupId: string, userName?: string, inviteToken?: string) => {
         if (!userId) return { success: false, status: 'error' as const };
         setIsLoading(true);
 
@@ -594,6 +596,14 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     return { success: false, status: 'error' as const };
                 }
 
+                // Joining requires an invite token: Firestore Rules reject a
+                // self-join without a valid one, so fail early with a clear
+                // message instead of queueing an operation that will never
+                // succeed.
+                if (!inviteToken) {
+                    return { success: false, status: 'invite_required' as const };
+                }
+
                 const conflict = findNameConflict(group, trimmedName);
                 if (conflict && conflict.type !== 'virtual') {
                     return {
@@ -602,7 +612,12 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     };
                 }
 
-                const pendingMember: Member = { id: userId, name: trimmedName, status: 'pending' };
+                const pendingMember: Member = {
+                    id: userId,
+                    name: trimmedName,
+                    status: 'pending',
+                    ...(inviteToken ? { inviteToken } : {})
+                };
 
                 group = withMemberIds({
                     ...group,
@@ -639,6 +654,38 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         } finally {
             setIsLoading(false);
         }
+    };
+
+    /**
+     * Joins a group using an invite token instead of the raw group id.
+     *
+     * The token carries the group, so the guest never needs to know or type the
+     * id. Validity (expiry, revocation, remaining uses) is checked here because
+     * Firestore Rules are still open during development; once they are locked
+     * down the same check runs server-side using `member.inviteToken`.
+     */
+    const joinGroupWithToken = async (token: string, userName: string) => {
+        const trimmedToken = token.trim();
+
+        let invite;
+        try {
+            invite = await getInvite(trimmedToken);
+        } catch (error) {
+            logger.error('[JoinGroup] Could not load invite:', error);
+            return { success: false, status: 'error' as const };
+        }
+
+        if (!isInviteUsable(invite) || !invite) {
+            return { success: false, status: 'invite_invalid' as const };
+        }
+
+        const result = await joinGroup(invite.groupId, userName, trimmedToken);
+
+        if (result.success) {
+            await consumeInvite(trimmedToken);
+        }
+
+        return { ...result, groupId: invite.groupId, groupName: invite.groupName };
     };
 
     // ========== SUBSCRIBE TO GROUP ==========
@@ -1049,6 +1096,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             createGroup,
             getGroup,
             joinGroup,
+            joinGroupWithToken,
             addExpense,
             addMember,
             removeMember,

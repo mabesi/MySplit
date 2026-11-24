@@ -12,6 +12,7 @@ import { useSyncStatus } from '../hooks/useSyncStatus';
 import { SyncIndicator } from '../components/SyncIndicator';
 import { CurrencyPicker } from '../components/CurrencyPicker';
 import { formatCurrencyAmount } from '../utils/currency';
+import { isInviteToken } from '../services/InviteService';
 
 // Helper component for each group in the grid
 const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
@@ -110,7 +111,7 @@ GroupListItem.displayName = 'GroupListItem';
 
 export default function HomeScreen() {
     const router = useRouter();
-    const { createGroup, joinGroup, myGroups, isLoading, refreshMyGroups } = useGroup();
+    const { createGroup, joinGroup, joinGroupWithToken, myGroups, isLoading, refreshMyGroups } = useGroup();
     const [name, setName] = useState('');
     const [userName, setUserName] = useState('');
     const [joinId, setJoinId] = useState('');
@@ -167,18 +168,27 @@ export default function HomeScreen() {
             return;
         }
 
-        const result = await joinGroup(joinId, userName); // Changed joinGroupId to joinId and joinUserName to userName
+        // The same field accepts an invite token (22 url-safe chars) or a legacy
+        // group id, so links shared before the invite change keep working.
+        const entry = joinId.trim();
+        const result = isInviteToken(entry)
+            ? await joinGroupWithToken(entry, userName)
+            : await joinGroup(entry, userName);
+
+        // With a token the entered value is not the group id; the context
+        // resolves it, so navigation must use the resolved id.
+        const targetGroupId = 'groupId' in result && result.groupId ? result.groupId : entry;
 
         if (result.success) {
-            setJoinId(''); // Changed setJoinGroupId to setJoinId
-            setUserName(''); // Changed setJoinUserName to setUserName
-            router.push(`/group/${joinId}`); // Changed joinGroupId to joinId
+            setJoinId('');
+            setUserName('');
+            router.push(`/group/${targetGroupId}`);
         } else {
             if (result.status === 'already_member') {
                 if (result.memberName && result.memberName.trim().toLowerCase() === userName.trim().toLowerCase()) {
                     setJoinId('');
                     setUserName('');
-                    router.push(`/group/${joinId}`);
+                    router.push(`/group/${targetGroupId}`);
                 } else if (result.isActive === false) {
                     Alert.alert(
                         i18n.t('alreadyMember') || 'Already a member',
@@ -189,7 +199,7 @@ export default function HomeScreen() {
                                 onPress: () => {
                                     setJoinId('');
                                     setUserName('');
-                                    router.push(`/group/${joinId}`);
+                                    router.push(`/group/${targetGroupId}`);
                                 }
                             }
                         ]
@@ -205,14 +215,14 @@ export default function HomeScreen() {
                                 onPress: () => {
                                     setJoinId('');
                                     setUserName('');
-                                    router.push(`/group/${joinId}`);
+                                    router.push(`/group/${targetGroupId}`);
                                 }
                             },
                             {
                                 text: i18n.t('yes'),
                                 onPress: async () => {
                                     router.push({
-                                        pathname: `/group/${joinId}`,
+                                        pathname: `/group/${targetGroupId}`,
                                         params: { autoAddMemberName: userName }
                                     });
                                     setJoinId('');
@@ -222,6 +232,10 @@ export default function HomeScreen() {
                         ]
                     );
                 }
+            } else if (result.status === 'invite_required') {
+                Alert.alert(i18n.t('error'), i18n.t('inviteRequired'));
+            } else if (result.status === 'invite_invalid') {
+                Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
             } else if (result.status === 'name_reserved') {
                 Alert.alert(i18n.t('error'), i18n.t('nameReservedOwner') || 'This name belongs to the group creator');
             } else if (result.status === 'name_taken') {
