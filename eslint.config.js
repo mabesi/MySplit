@@ -10,9 +10,14 @@ module.exports = defineConfig([
     },
     {
         // Testes e configuração do Jest declaram os globais do runner.
-        files: ['**/__tests__/**/*.{ts,tsx}', 'jest.setup.js', 'jest.config.js'],
+        files: [
+            '**/__tests__/**/*.{ts,tsx}',
+            'tests/**/*.js',
+            'jest.setup.js',
+            'jest.config.js',
+        ],
         languageOptions: {
-            globals: globals.jest,
+            globals: { ...globals.jest, ...globals.node },
         },
     },
 ]);

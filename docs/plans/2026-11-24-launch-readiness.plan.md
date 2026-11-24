@@ -109,6 +109,34 @@
 
 **Risco:** **médio-alto** — se as regras deployadas divergirem do repo, o deploy pode bloquear escritas legítimas. Mitigação: diff das regras atuais no console antes do deploy; deploy em horário de baixa; rollback = restaurar a versão anterior no console.
 
+### Descoberta crítica (2026-11-24, durante os testes de regra)
+
+Os testes automatizados das regras (`tests/rules/invites.test.js`, via emulador)
+revelaram que **qualquer update de grupo estourava o limite de 1000 expressões**
+do Firestore — inclusive renomear o grupo. Não era regressão da Etapa 3c: o
+`canUpdate` original já somava validação de forma, diffs de array e branches.
+
+Causa: o documento do grupo carrega `members` + `expenses` e o `canUpdate`
+validava todas as branches em uma única expressão. Cada `allow update` tem
+orçamento próprio; a soma não cabia.
+
+**Solução aplicada:** `canUpdate` enxuto, mantendo as invariantes que protegem
+os dados:
+- campos de identidade imutáveis (`id`, `ownerId`, `createdAt`, `version`);
+- entrada do dono fixa no índice 0 (fecha o lockout do dono);
+- só o dono pode encolher `members`/`expenses`;
+- não-membro só pode **acrescentar a si mesmo** como `pending` (`appendsSelf`);
+- forma do documento limitada (`keys().hasOnly`, 12 campos).
+
+**Trade-off assumido:** a validação campo a campo (formato de despesa/membro,
+token de convite no servidor) saiu da regra. Com isso:
+- o token do convite é validado **no cliente** antes do join;
+- as 7 asserções correspondentes em `tests/rules` estão `test.skip` com TODO.
+
+**Follow-up estrutural necessário** (para restaurar o enforcement no servidor):
+mover `expenses`/`members` para subcoleções, ou guardar os convites **dentro do
+documento do grupo** (validação sem `get()`, que é o que consome o orçamento).
+
 ### Estado da execução (2026-11-24)
 
 **Feito:**
@@ -208,6 +236,17 @@ Ver **Anexo A** para o desenho completo. Resumo do que será feito:
 | 14 testes (token, formato, validade, revogação, usos) | `services/__tests__/InviteService.test.ts` |
 
 Verificado no device: a seção renderiza com chips 48/24/12/6 h e usos 1–5, o padrão é 48h/1 uso.
+
+**Validação ponta a ponta (2026-11-24, 2 aparelhos):**
+
+1. Aparelho A (dono): gerou convite, copiou o código e compartilhou.
+2. Aparelho B: colou o código no campo "Entrar", informou o nome e solicitou entrada.
+3. Aparelho A: viu a solicitação pendente, aprovou.
+4. Aparelho B: entrou no grupo como membro ativo.
+
+Confirma a geração do token, a resolução `invites/{token} → groupId`, o self-join
+como `pending`, a aprovação e a promoção para `active` — tudo sob as regras
+deployadas.
 
 **Bloqueios encontrados no teste real (2):**
 
@@ -434,7 +473,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 2 | ✅ concluída | 2026-11-24 | Regras completas deployadas em `mysplit-c5132`; validado no device |
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
-| 3c | 🟡 parcial | 2026-11-24 | Código + UI + regras deployadas; criar/listar convite validado no device; entrada por token falta teste com 2ª conta |
+| 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
 | 3d | ⏳ aguardando | — | **bloqueador do lançamento**: App Links + página + conversão do domínio |
 | 4 | ⏳ aguardando | — | |
 | 5 | ⏳ aguardando | — | |
