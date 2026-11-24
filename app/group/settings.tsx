@@ -133,7 +133,18 @@ export default function SettingsScreen() {
         setShowShareNotice(false);
     };
 
-    if (!currentGroup) return null;
+    if (!currentGroup) {
+        // A deep link or a reload can mount this screen before the group is
+        // hydrated; a blank screen looks broken, so show the loading state.
+        return (
+            <ScreenWrapper>
+                <View style={styles.center}>
+                    <Text style={styles.loadingText}>{i18n.t('loading')}</Text>
+                </View>
+            </ScreenWrapper>
+        );
+    }
+
 
     const isOwner = currentGroup.ownerId === userId;
     const currency = currentGroup.currency ? normalizeCurrency(currentGroup.currency) : '';
@@ -293,7 +304,13 @@ export default function SettingsScreen() {
         <ScreenWrapper>
             <Stack.Screen options={{ headerShown: false }} />
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('back')}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>{i18n.t('groupSettings')}</Text>
@@ -348,6 +365,9 @@ export default function SettingsScreen() {
                             style={styles.menuItem}
                             onPress={() => canChangeCurrency && setShowCurrencyPicker(true)}
                             disabled={!canChangeCurrency}
+                            accessibilityRole="button"
+                            accessibilityLabel={currency ? `${i18n.t('currency')}: ${currency}` : i18n.t('currencyNotSet')}
+                            accessibilityState={{ disabled: !canChangeCurrency }}
                         >
                             <View style={styles.menuIcon}>
                                 <Ionicons name="cash-outline" size={20} color="#35b288" />
@@ -420,6 +440,7 @@ export default function SettingsScreen() {
                                         accessibilityRole="radio"
                                         accessibilityState={{ selected: inviteTtlHours === hours }}
                                         accessibilityLabel={i18n.t('hoursShort', { hours })}
+                                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                                     >
                                         <Text style={[styles.chipText, inviteTtlHours === hours && styles.chipTextActive]}>
                                             {i18n.t('hoursShort', { hours })}
@@ -440,6 +461,7 @@ export default function SettingsScreen() {
                                         accessibilityRole="radio"
                                         accessibilityState={{ selected: inviteMaxUses === uses }}
                                         accessibilityLabel={String(uses)}
+                                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                                     >
                                         <Text style={[styles.chipText, inviteMaxUses === uses && styles.chipTextActive]}>
                                             {uses}
@@ -519,7 +541,12 @@ export default function SettingsScreen() {
                 {isOwner && (
                     <View style={styles.section}>
                         <View style={[styles.card, { borderColor: 'rgba(239, 68, 68, 0.3)', backgroundColor: 'rgba(239, 68, 68, 0.05)' }]}>
-                            <TouchableOpacity style={styles.menuItem} onPress={handleDeleteGroup}>
+                            <TouchableOpacity
+                                style={styles.menuItem}
+                                onPress={handleDeleteGroup}
+                                accessibilityRole="button"
+                                accessibilityLabel={i18n.t('deleteGroup')}
+                            >
                                 <View style={[styles.menuIcon, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
                                     <Ionicons name="trash-outline" size={20} color="#EF4444" />
                                 </View>
@@ -589,6 +616,8 @@ const styles = StyleSheet.create({
     headerTitle: { fontSize: 18, fontWeight: 'bold', color: '#F8FAFC' },
     content: { flex: 1, padding: 16 },
     section: { marginBottom: 24 },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loadingText: { color: '#94A3B8', fontSize: 15 },
     sectionTitle: { fontSize: 14, fontWeight: '600', color: '#94A3B8', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
     inviteRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
     inviteLabel: { color: '#94A3B8', fontSize: 13 },

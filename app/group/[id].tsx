@@ -347,7 +347,13 @@ export default function GroupDetails() {
 
             {/* Custom Header - Compact */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('back')}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
                 <View style={styles.headerContent}>
@@ -358,6 +364,9 @@ export default function GroupDetails() {
                             Alert.alert(i18n.t('copied') || 'Copied!', i18n.t('groupIdCopied') || 'Group ID copied to clipboard');
                         }}
                         style={styles.idContainer}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${i18n.t('copyGroupId')}: ${currentGroup.id}`}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
                         <Text style={styles.headerId}>ID: {currentGroup.id}</Text>
                         <Ionicons name="copy-outline" size={12} color="#6366F1" style={{ marginLeft: 4 }} />
@@ -365,7 +374,13 @@ export default function GroupDetails() {
                 </View>
                 <View style={styles.headerActions}>
                     <SyncIndicator status={syncStatus} variant="icon" size="medium" />
-                    <TouchableOpacity onPress={() => router.push('/group/settings')} style={styles.settingsButton}>
+                    <TouchableOpacity
+                        onPress={() => router.push('/group/settings')}
+                        style={styles.settingsButton}
+                        accessibilityRole="button"
+                        accessibilityLabel={i18n.t('groupSettings')}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
                         <Ionicons name="settings-outline" size={24} color="#F8FAFC" />
                         {/* Show dot if there are pending requests */}
                         {currentGroup.ownerId === userId && currentGroup.members.some(m => m.status === 'pending') && (
@@ -410,12 +425,16 @@ export default function GroupDetails() {
                 <TouchableOpacity
                     style={[styles.tab, activeTab === 'expenses' && styles.activeTab]}
                     onPress={() => setActiveTab('expenses')}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === 'expenses' }}
                 >
                     <Text style={[styles.tabText, activeTab === 'expenses' && styles.activeTabText]}>{i18n.t('expenses')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.tab, activeTab === 'balances' && styles.activeTab]}
                     onPress={() => setActiveTab('balances')}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeTab === 'balances' }}
                 >
                     <Text style={[styles.tabText, activeTab === 'balances' && styles.activeTabText]}>{i18n.t('balances')}</Text>
                 </TouchableOpacity>
@@ -470,6 +489,9 @@ export default function GroupDetails() {
                                                 );
                                             }}
                                             style={styles.deleteButton}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
+                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                         >
                                             <Ionicons name="trash-outline" size={16} color="#EF4444" />
                                         </TouchableOpacity>
@@ -515,6 +537,8 @@ export default function GroupDetails() {
                                     {isActiveMember && hasCurrency && (
                                         <TouchableOpacity
                                             style={styles.settleButton}
+                                            accessibilityRole="button"
+                                            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                                             onPress={() => handleSettleUp(t.from, t.to, t.amount)}
                                         >
                                             <Text style={styles.settleButtonText}>{i18n.t('settleUp')}</Text>
@@ -539,11 +563,15 @@ export default function GroupDetails() {
                                 setIsFabExpanded(false);
                                 setShowAddMember(true);
                             }}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18n.t('addMember')}
                         >
                             <Ionicons name="person-add-outline" size={24} color="white" />
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={[styles.fab, { backgroundColor: '#fba74f', marginBottom: 16 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18n.t('addExpense')}
                             onPress={() => {
                                 setIsFabExpanded(false);
 
@@ -576,6 +604,9 @@ export default function GroupDetails() {
                 <TouchableOpacity
                     style={[styles.fab, { backgroundColor: isFabExpanded ? '#475569' : '#fba74f' }]}
                     onPress={() => setIsFabExpanded(!isFabExpanded)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isFabExpanded }}
+                    accessibilityLabel={isFabExpanded ? i18n.t('close') : i18n.t('addExpense')}
                 >
                     {!isFabExpanded && (
                         <LinearGradient
@@ -589,12 +620,19 @@ export default function GroupDetails() {
             )}
 
             {/* ... (Add Expense Modal) ... */}
-            <Modal visible={showAddExpense} animationType="slide" transparent>
+            <Modal
+                visible={showAddExpense}
+                animationType="slide"
+                transparent
+                onRequestClose={() => setShowAddExpense(false)}
+            >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={styles.modalContent} accessibilityViewIsModal>
                         <Text style={styles.modalTitle}>{i18n.t('addExpense')}</Text>
                         <TextInput
                             style={styles.input}
+                            accessibilityLabel={i18n.t('whatFor')}
+                            returnKeyType="next"
                             placeholder={i18n.t('whatFor')}
                             placeholderTextColor="#64748B"
                             value={expenseTitle}
@@ -602,6 +640,8 @@ export default function GroupDetails() {
                         />
                         <TextInput
                             style={styles.input}
+                            accessibilityLabel={`${i18n.t('amount')} (${currency})`}
+                            returnKeyType="done"
                             placeholder={`${i18n.t('amount')} (${currency})`}
                             placeholderTextColor="#64748B"
                             keyboardType="decimal-pad"
@@ -641,6 +681,10 @@ export default function GroupDetails() {
                                     key={m.id}
                                     style={[styles.chip, paidBy === m.id && styles.activeChip]}
                                     onPress={() => setPaidBy(m.id)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: paidBy === m.id }}
+                                    accessibilityLabel={m.name}
+                                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                                 >
                                     <Text style={[styles.chipText, paidBy === m.id && styles.activeChipText]}>{m.name}</Text>
                                 </TouchableOpacity>
@@ -654,6 +698,10 @@ export default function GroupDetails() {
                                     key={m.id}
                                     style={[styles.chip, splitAmong.includes(m.id) && styles.activeChip]}
                                     onPress={() => toggleSplitMember(m.id)}
+                                    accessibilityRole="checkbox"
+                                    accessibilityState={{ checked: splitAmong.includes(m.id) }}
+                                    accessibilityLabel={m.name}
+                                    hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                                 >
                                     <Text style={[styles.chipText, splitAmong.includes(m.id) && styles.activeChipText]}>{m.name}</Text>
                                 </TouchableOpacity>
@@ -684,9 +732,14 @@ export default function GroupDetails() {
             </Modal>
 
             {/* ... (Add Member Modal) ... */}
-            <Modal visible={showAddMember} animationType="fade" transparent>
+            <Modal
+                visible={showAddMember}
+                animationType="fade"
+                transparent
+                onRequestClose={() => setShowAddMember(false)}
+            >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={styles.modalContent} accessibilityViewIsModal>
                         <Text style={styles.modalTitle}>{i18n.t('addMember')}</Text>
                         <TextInput
                             style={styles.input}

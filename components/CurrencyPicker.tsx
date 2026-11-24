@@ -40,10 +40,16 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={handleClose}>
             <View style={styles.overlay}>
-                <View style={styles.container}>
+                <View style={styles.container} accessibilityViewIsModal>
                     <View style={styles.header}>
                         <Text style={styles.title}>{i18n.t('selectCurrency')}</Text>
-                        <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
+                        <TouchableOpacity
+                            onPress={handleClose}
+                            style={styles.closeButton}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18n.t('close')}
+                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        >
                             <Ionicons name="close" size={22} color="#F8FAFC" />
                         </TouchableOpacity>
                     </View>
@@ -56,6 +62,8 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                         onChangeText={setSearch}
                         autoCapitalize="characters"
                         autoCorrect={false}
+                        accessibilityLabel={i18n.t('search')}
+                        returnKeyType="search"
                     />
 
                     <SectionList
@@ -68,6 +76,9 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                         renderSectionHeader={({ section }) => (
                             <Text style={styles.sectionHeader}>{i18n.t(section.titleKey)}</Text>
                         )}
+                        ListEmptyComponent={
+                            <Text style={styles.emptyText}>{i18n.t('noResults')}</Text>
+                        }
                         renderItem={({ item }) => {
                             const sample = item.label.split('—')[1]?.trim() || '';
                             const isSelected = item.code === selected;
@@ -78,6 +89,9 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                                         onSelect(item.code);
                                         handleClose();
                                     }}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: isSelected }}
+                                    accessibilityLabel={`${item.code} ${sample}`.trim()}
                                 >
                                     <Text style={[styles.code, isSelected && styles.selectedText]}>{item.code}</Text>
                                     <Text style={styles.sample} numberOfLines={1}>{sample}</Text>
@@ -164,5 +178,11 @@ const styles = StyleSheet.create({
     sample: {
         color: '#94A3B8',
         flex: 1
+    },
+    emptyText: {
+        color: '#94A3B8',
+        fontSize: 13,
+        paddingHorizontal: 8,
+        paddingVertical: 12
     }
 });

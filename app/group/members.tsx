@@ -15,7 +15,18 @@ export default function MembersScreen() {
     const [savingMember, setSavingMember] = useState(false);
     const savingMemberRef = useRef(false);
 
-    if (!currentGroup) return null;
+    if (!currentGroup) {
+        // A deep link or a reload can mount this screen before the group is
+        // hydrated; a blank screen looks broken, so show the loading state.
+        return (
+            <ScreenWrapper>
+                <View style={styles.center}>
+                    <Text style={styles.loadingText}>{i18n.t('loading')}</Text>
+                </View>
+            </ScreenWrapper>
+        );
+    }
+
 
     const handleAddMember = async () => {
         if (savingMemberRef.current) return;
@@ -98,7 +109,13 @@ export default function MembersScreen() {
         <ScreenWrapper>
             <Stack.Screen options={{ headerShown: false }} />
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('back')}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>{i18n.t('members')}</Text>
@@ -120,10 +137,20 @@ export default function MembersScreen() {
                                         <Text style={styles.memberName}>{m.name}</Text>
                                     </View>
                                     <View style={styles.actions}>
-                                        <TouchableOpacity onPress={() => handleApproveMember(m.id)}>
+                                        <TouchableOpacity
+                                            onPress={() => handleApproveMember(m.id)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${i18n.t('approve')}: ${m.name}`}
+                                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                        >
                                             <Ionicons name="checkmark-circle" size={28} color="#35b288" />
                                         </TouchableOpacity>
-                                        <TouchableOpacity onPress={() => handleRejectMember(m.id, m.name)}>
+                                        <TouchableOpacity
+                                            onPress={() => handleRejectMember(m.id, m.name)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${i18n.t('reject')}: ${m.name}`}
+                                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                        >
                                             <Ionicons name="close-circle" size={28} color="#EF4444" />
                                         </TouchableOpacity>
                                     </View>
@@ -151,7 +178,12 @@ export default function MembersScreen() {
                                     </View>
                                 </View>
                                 {isOwner && m.id !== userId && (
-                                    <TouchableOpacity onPress={() => handleRemoveMember(m.id, m.name)}>
+                                    <TouchableOpacity
+                                        onPress={() => handleRemoveMember(m.id, m.name)}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${i18n.t('remove')}: ${m.name}`}
+                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                    >
                                         <Ionicons name="trash-outline" size={20} color="#EF4444" />
                                     </TouchableOpacity>
                                 )}
@@ -162,18 +194,31 @@ export default function MembersScreen() {
             </View>
 
             {isActiveMember && (
-                <TouchableOpacity style={styles.fab} onPress={() => setShowAddMember(true)}>
+                <TouchableOpacity
+                    style={styles.fab}
+                    onPress={() => setShowAddMember(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('addMember')}
+                >
                     <Ionicons name="person-add" size={24} color="white" />
                 </TouchableOpacity>
             )}
 
             {/* Add Member Modal */}
-            <Modal visible={showAddMember} animationType="fade" transparent>
+            <Modal
+                visible={showAddMember}
+                animationType="fade"
+                transparent
+                onRequestClose={() => setShowAddMember(false)}
+            >
                 <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
+                    <View style={styles.modalContent} accessibilityViewIsModal>
                         <Text style={styles.modalTitle}>{i18n.t('addMember')}</Text>
                         <TextInput
                             style={styles.input}
+                            accessibilityLabel={i18n.t('namePlaceholder')}
+                            returnKeyType="done"
+                            onSubmitEditing={handleAddMember}
                             placeholder={i18n.t('namePlaceholder')}
                             placeholderTextColor="#64748B"
                             value={newMemberName}
@@ -234,6 +279,8 @@ const styles = StyleSheet.create({
     memberName: { color: '#F8FAFC', fontSize: 16, fontWeight: '500' },
     roleText: { color: '#94A3B8', fontSize: 12 },
     actions: { flexDirection: 'row', gap: 12 },
+    center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loadingText: { color: '#94A3B8', fontSize: 15 },
     fab: {
         position: 'absolute',
         bottom: 60,

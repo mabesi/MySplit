@@ -52,7 +52,13 @@ export default function DonateScreen() {
 
             {/* Custom Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('back')}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>{i18n.t('supportDev')}</Text>
@@ -70,7 +76,12 @@ export default function DonateScreen() {
                     {i18n.t('donationMsg')}
                 </Text>
 
-                <TouchableOpacity style={styles.donateButton} onPress={handleDonate}>
+                <TouchableOpacity
+                    style={styles.donateButton}
+                    onPress={handleDonate}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('donate')}
+                >
                     <LinearGradient
                         colors={['#F43F5E', '#E11D48']}
                         style={styles.gradientButton}

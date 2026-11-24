@@ -363,6 +363,23 @@ Ordenado por ganho/diff:
 **Não muda:** nenhuma cor, dimensão ou posição — só atributos de semântica e `hitSlop`.
 
 **Aceite:** TalkBack percorre todas as telas nomeando cada controle; nenhuma mudança de screenshot (validação por comparação de imagem).
+### Resultado da execução (2026-11-24)
+
+| Item | Onde |
+|---|---|
+| `accessibilityRole`/`Label` em botões de ícone (voltar, engrenagem, copiar ID, excluir, aprovar/rejeitar, FABs, fechar) | todas as telas |
+| `SyncIndicator` expõe o estado como texto (antes era só cor) | `components/SyncIndicator.tsx` |
+| `accessibilityState` em abas, idiomas, chips e seletores | home, grupo, Ajustes, CurrencyPicker |
+| `onRequestClose` + `accessibilityViewIsModal` nos 3 modais | `[id].tsx`, `members.tsx`, `CurrencyPicker` |
+| `hitSlop` em alvos < 44 px | voltar, excluir, chips, FAB, copiar |
+| Estado de carregamento em vez de tela em branco | `members.tsx`, `settings.tsx` |
+| `role="alert"` + `liveRegion="assertive"` no fallback | `ErrorBoundary` |
+| 5 chaves novas × 3 locales (`close`, `back`, `approve`, `noResults`, `copyGroupId`) | 163/163/163 |
+
+**Verificado no device (uiautomator):** home expõe `English`/`Español`/`Português`, nomes dos grupos com estado de sync, `Criar`/`Entrar`; tela do grupo expõe `Voltar`, `Copiar ID do grupo: …`, `Sincronizado`, `Configurações do Grupo`, `Despesas`/`Saldos`, `Remover: Mercado`, `Adicionar Despesa`. O modal de despesa agora fecha com o botão físico Voltar.
+
+**Não incluído nesta etapa:** contraste de cores (Etapa 6, exige aprovação de mudança visual) e uma passada completa com TalkBack guiado (Etapa 8, E2E).
+
 
 ---
 
@@ -477,7 +494,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ⏳ aguardando | — | |
-| 5 | ⏳ aguardando | — | |
+| 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ⏳ aguardando | — | |
 | 8 | ⏳ aguardando | — | |

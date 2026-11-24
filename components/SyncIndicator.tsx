@@ -40,25 +40,39 @@ export const SyncIndicator: React.FC<SyncIndicatorProps> = ({
     const sizeMap = { small: 16, medium: 20, large: 24 };
     const iconSize = sizeMap[size];
 
+    // Color alone is not perceivable by screen readers or color-blind users, so
+    // every variant exposes the state as text.
     if (variant === 'badge') {
         return (
-            <View style={[styles.badge, { backgroundColor: current.color }]} />
+            <View
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel={current.text}
+                style={[styles.badge, { backgroundColor: current.color }]}
+            />
         );
     }
 
     if (variant === 'icon') {
         return (
-            <MaterialIcons
-                name={current.icon}
-                size={iconSize}
-                color={current.color}
-            />
+            <View accessible accessibilityRole="image" accessibilityLabel={current.text}>
+                <MaterialIcons
+                    name={current.icon}
+                    size={iconSize}
+                    color={current.color}
+                />
+            </View>
         );
     }
 
     // variant === 'text'
     return (
-        <View style={styles.textContainer}>
+        <View
+            style={styles.textContainer}
+            accessible
+            accessibilityRole="text"
+            accessibilityLabel={current.text}
+        >
             <View style={[styles.dot, { backgroundColor: current.color }]} />
             <Text style={[styles.text, { fontSize: iconSize * 0.75 }]}>
                 {current.text}

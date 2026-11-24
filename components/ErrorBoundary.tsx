@@ -38,7 +38,12 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
         }
 
         return (
-            <View style={styles.container}>
+            <View
+                style={styles.container}
+                accessible
+                accessibilityRole="alert"
+                accessibilityLiveRegion="assertive"
+            >
                 <Ionicons name="alert-circle-outline" size={64} color="#EF4444" />
                 <Text style={styles.title}>{i18n.t('somethingWentWrong')}</Text>
                 <Text style={styles.message}>{i18n.t('unexpectedErrorMessage')}</Text>

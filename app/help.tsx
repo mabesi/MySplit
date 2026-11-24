@@ -95,7 +95,13 @@ export default function HelpScreen() {
 
             {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t('back')}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>{i18n.t('help')}</Text>
@@ -116,6 +122,8 @@ export default function HelpScreen() {
                         <TouchableOpacity
                             style={styles.sectionHeader}
                             onPress={() => toggleSection(section.id)}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: expandedSection === section.id }}
                         >
                             <View style={styles.sectionHeaderLeft}>
                                 <View style={styles.iconContainer}>

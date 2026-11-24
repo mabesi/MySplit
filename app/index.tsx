@@ -77,6 +77,9 @@ const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
                 joinGroup(groupId);
                 router.push(`/group/${groupId}`);
             }}
+            accessibilityRole="button"
+            accessibilityLabel={`${group.name}${isPending ? `, ${i18n.t('pending')}` : ''}`}
+            accessibilityHint={i18n.t('openGroup')}
         >
             <LinearGradient colors={['#334155', '#1E293B']} style={styles.groupGradient}>
                 {/* Sync Status Badge */}
@@ -282,13 +285,34 @@ export default function HomeScreen() {
                             {/* Column 2: Flags (40%) */}
                             <View style={styles.flagsColumn}>
                                 <View style={styles.languageSwitcher}>
-                                    <TouchableOpacity style={[styles.langButton, locale === 'en' && styles.activeLang]} onPress={() => changeLanguage('en')}>
+                                    <TouchableOpacity
+                                        style={[styles.langButton, locale === 'en' && styles.activeLang]}
+                                        onPress={() => changeLanguage('en')}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: locale === 'en' }}
+                                        accessibilityLabel="English"
+                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                                    >
                                         <Text style={styles.flagEmoji}>🇺🇸</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={[styles.langButton, locale === 'es' && styles.activeLang]} onPress={() => changeLanguage('es')}>
+                                    <TouchableOpacity
+                                        style={[styles.langButton, locale === 'es' && styles.activeLang]}
+                                        onPress={() => changeLanguage('es')}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: locale === 'es' }}
+                                        accessibilityLabel="Español"
+                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                                    >
                                         <Text style={styles.flagEmoji}>🇪🇸</Text>
                                     </TouchableOpacity>
-                                    <TouchableOpacity style={[styles.langButton, locale === 'pt' && styles.activeLang]} onPress={() => changeLanguage('pt')}>
+                                    <TouchableOpacity
+                                        style={[styles.langButton, locale === 'pt' && styles.activeLang]}
+                                        onPress={() => changeLanguage('pt')}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: locale === 'pt' }}
+                                        accessibilityLabel="Português"
+                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                                    >
                                         <Text style={styles.flagEmoji}>🇧🇷</Text>
                                     </TouchableOpacity>
                                 </View>
@@ -323,10 +347,20 @@ export default function HomeScreen() {
                     <View style={styles.section}>
                         <View style={styles.card}>
                             <View style={styles.tabs}>
-                                <TouchableOpacity style={[styles.tab, activeTab === 'create' && styles.activeTab]} onPress={() => setActiveTab('create')}>
+                                <TouchableOpacity
+                                    style={[styles.tab, activeTab === 'create' && styles.activeTab]}
+                                    onPress={() => setActiveTab('create')}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: activeTab === 'create' }}
+                                >
                                     <Text style={[styles.tabText, activeTab === 'create' && styles.activeTabText]}>{i18n.t('create')}</Text>
                                 </TouchableOpacity>
-                                <TouchableOpacity style={[styles.tab, activeTab === 'join' && styles.activeTab]} onPress={() => setActiveTab('join')}>
+                                <TouchableOpacity
+                                    style={[styles.tab, activeTab === 'join' && styles.activeTab]}
+                                    onPress={() => setActiveTab('join')}
+                                    accessibilityRole="tab"
+                                    accessibilityState={{ selected: activeTab === 'join' }}
+                                >
                                     <Text style={[styles.tabText, activeTab === 'join' && styles.activeTabText]}>{i18n.t('join')}</Text>
                                 </TouchableOpacity>
                             </View>
@@ -343,6 +377,9 @@ export default function HomeScreen() {
                                                 value={name}
                                                 onChangeText={setName}
                                                 maxLength={16}
+                                                accessibilityLabel={i18n.t('groupNamePlaceholder')}
+                                                textContentType="organizationName"
+                                                returnKeyType="next"
                                             />
                                         </View>
                                         <View style={styles.inputContainer}>
@@ -354,6 +391,10 @@ export default function HomeScreen() {
                                                 value={userName}
                                                 onChangeText={setUserName}
                                                 maxLength={16}
+                                                accessibilityLabel={i18n.t('yourNamePlaceholder')}
+                                                textContentType="name"
+                                                autoComplete="name"
+                                                returnKeyType="done"
                                             />
                                         </View>
                                         <TouchableOpacity
@@ -393,6 +434,10 @@ export default function HomeScreen() {
                                                 placeholderTextColor="#64748B"
                                                 value={userName}
                                                 onChangeText={setUserName}
+                                                accessibilityLabel={i18n.t('yourNamePlaceholder')}
+                                                textContentType="name"
+                                                autoComplete="name"
+                                                returnKeyType="next"
                                             />
                                         </View>
                                         <View style={styles.inputContainer}>
@@ -404,6 +449,9 @@ export default function HomeScreen() {
                                                 value={joinId}
                                                 onChangeText={setJoinId}
                                                 autoCapitalize="none"
+                                                accessibilityLabel={i18n.t('inviteCodeLabel')}
+                                                accessibilityHint={i18n.t('shareInstructions')}
+                                                returnKeyType="done"
                                             />
                                         </View>
                                         <TouchableOpacity
@@ -425,7 +473,12 @@ export default function HomeScreen() {
 
                     {/* Donation Section */}
                     <View style={styles.donationSection}>
-                        <TouchableOpacity style={styles.donateButton} onPress={() => router.push('/donate')}>
+                        <TouchableOpacity
+                            style={styles.donateButton}
+                            onPress={() => router.push('/donate')}
+                            accessibilityRole="button"
+                            accessibilityLabel={i18n.t('donate')}
+                        >
                             <LinearGradient colors={['#F43F5E', '#f35477ff']} style={[styles.gradientButton, styles.donationGradient]}>
                                 <Ionicons name="heart" size={24} color="white" style={{ marginRight: 8 }} />
                                 <Text style={styles.buttonText}>{i18n.t('donate')}</Text>
@@ -435,7 +488,12 @@ export default function HomeScreen() {
 
                     {/* Footer */}
                     <View style={styles.footer}>
-                        <TouchableOpacity onPress={() => Linking.openURL(process.env.EXPO_PUBLIC_BASE_URL!)} style={styles.footerContent}>
+                        <TouchableOpacity
+                            onPress={() => Linking.openURL(process.env.EXPO_PUBLIC_BASE_URL!)}
+                            style={styles.footerContent}
+                            accessibilityRole="link"
+                            accessibilityLabel="Mabesi Apps"
+                        >
                             <Image
                                 source={require('../assets/mabesi_logo.png')}
                                 style={styles.footerLogo}
@@ -455,6 +513,8 @@ export default function HomeScreen() {
                 style={styles.fab}
                 onPress={() => router.push('/help')}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t('help')}
             >
                 <LinearGradient colors={['#35b288', '#22a699']} style={styles.fabGradient}>
                     <Ionicons name="help-circle" size={40} color="white" />
