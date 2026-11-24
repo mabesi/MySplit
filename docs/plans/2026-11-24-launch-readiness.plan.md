@@ -189,6 +189,7 @@ Três bugs reproduzíveis encontrados na revisão de código. Não são refactor
 | B2 | Listener Firestore vaza no grid da home: `subscribeToGroup` é criado **depois** do `await getGroup`, quando o cleanup já rodou | `app/index.tsx:23-55` | Um `onSnapshot` órfão por card; limite de ~100 listeners do Firestore e `setState` após unmount | Flag `cancelled` checada antes de assinar |
 | B3 | Mutações otimistas leem `currentGroup` do closure → lost update | `GroupContext.tsx:787-796` e outros 5 pontos | Aprovar 2 membros ou excluir 2 despesas em sequência: a segunda sobrescreve a primeira no estado local | `setCurrentGroup(prev => ...)` (updater funcional) |
 | B4 | `parseAmount` aceita agrupamento de milhar inválido quando há os dois separadores (`1.234.56,7` → `123456.7`) | `utils/number.ts:20-28` | Valor absurdo digitado pelo usuário é aceito sem aviso | Validar que, no ramo com ambos separadores, o último ponto é seguido por exatamente 3 dígitos |
+| B5 | `toMinorUnits(1.005)` arredonda para **100** em vez de 101 (`Math.round(1.005 * 100)` = `Math.round(100.49999999999999)`) | `utils/currency.ts:63-66` | Drift de 1 centavo em conversões diretas. Não afeta o fluxo normal, porque o valor persistido vem de `parseCurrencyAmount`, que arredonda half-up — mas o helper não é seguro isoladamente | Usar `parseAmountToMinor(String(amount), digits)` ou aritmética por string dentro de `toMinorUnits` |
 
 **Aceite:** teste de caracterização para `joinGroup(sem nome)`; teste manual de "aprovar 2 membros seguidos"; logcat sem listener órfão.
 
@@ -469,7 +470,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | Etapa | Status | Autorizado em | Observação |
 |---|---|---|---|
 | 0 | ✅ concluída | 2026-11-24 | jest-expo + RNTL + mock AsyncStorage + CI; 27 testes verdes; baseline de cobertura 5,87% |
-| 1 | ⏳ aguardando | — | |
+| 1 | ✅ concluída | 2026-11-24 | 145 testes; `utils/` em 97,4% statements / 98,8% lines; thresholds no CI |
 | 2 | ✅ concluída | 2026-11-24 | Regras completas deployadas em `mysplit-c5132`; validado no device |
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |

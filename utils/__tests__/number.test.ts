@@ -127,3 +127,27 @@ describe('formatAmount', () => {
         expect(formatAmount(10, '!!!')).toBe('10.00');
     });
 });
+
+describe('parseAmount — branches de agrupamento', () => {
+    it('aceita parte inteira sem separador de milhar junto do decimal', () => {
+        expect(parseAmount('1.234,56')).toBe(1234.56);
+        expect(parseAmount('7,5')).toBe(7.5);
+    });
+
+    it('rejeita primeiro grupo com mais de 3 dígitos', () => {
+        expect(parseAmount('1234.567,8')).toBeNull();
+    });
+
+    it('rejeita separador de milhar com grupo incompleto', () => {
+        expect(parseAmount('1.2.3,4')).toBeNull();
+    });
+
+    it('rejeita caracteres inválidos na parte inteira', () => {
+        expect(parseAmount('1.234x5,6')).toBeNull();
+    });
+
+    it('rejeita parte decimal com caracteres inválidos', () => {
+        expect(parseAmount('1.234,5x')).toBeNull();
+        expect(parseAmount('1,234.5x')).toBeNull();
+    });
+});

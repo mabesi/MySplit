@@ -26,6 +26,15 @@ module.exports = {
     ],
     coverageReporters: ['text-summary', 'lcov'],
     coverageThreshold: {
+        // Cada arquivo de utils precisa manter a nota. Branches ficam em 70
+        // porque alguns caminhos (ex.: resolvedOptions devolvendo não-número)
+        // não são alcançáveis sem mocks artificiais.
+        './utils/*.ts': {
+            statements: 90,
+            branches: 70,
+            functions: 90,
+            lines: 90,
+        },
         './utils/number.ts': {
             statements: 90,
             branches: 85,
