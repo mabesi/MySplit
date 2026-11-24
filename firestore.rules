@@ -338,8 +338,9 @@ service cloud.firestore {
         request.resource.data.maxUses <= 5 &&
         request.resource.data.uses == 0 &&
         request.resource.data.revoked == false &&
-        uid() in get(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
-          .data.activeMemberIds;
+        // Only the group OWNER can hand out invites; members cannot.
+        get(/databases/$(database)/documents/groups/$(request.resource.data.groupId))
+          .data.ownerId == uid();
 
       allow update: if signedIn() && (
         (

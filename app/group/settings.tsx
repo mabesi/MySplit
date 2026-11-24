@@ -189,6 +189,9 @@ export default function SettingsScreen() {
 
     const handleShareGroup = async (forceNew = false) => {
         if (!currentGroup) return;
+        // Only the owner can create invites; the Firestore rule enforces the
+        // same thing, this is just the first line of defence.
+        if (!isOwner) return;
 
         try {
             setInviteBusy(true);
@@ -385,19 +388,24 @@ export default function SettingsScreen() {
                             <Ionicons name="chevron-forward" size={20} color="#64748B" />
                         </TouchableOpacity>
 
-                        <View style={styles.divider} />
+                        {isOwner && (
+                            <>
+                                <View style={styles.divider} />
 
-                        <TouchableOpacity style={styles.menuItem} onPress={() => handleShareGroup()}>
-                            <View style={styles.menuIcon}>
-                                <Ionicons name="share-outline" size={20} color="#35b288" />
-                            </View>
-                            <Text style={styles.menuText}>{i18n.t('shareGroup') || 'Share Group'}</Text>
-                            <Ionicons name="chevron-forward" size={20} color="#64748B" />
-                        </TouchableOpacity>
+                                <TouchableOpacity style={styles.menuItem} onPress={() => handleShareGroup()}>
+                                    <View style={styles.menuIcon}>
+                                        <Ionicons name="share-outline" size={20} color="#35b288" />
+                                    </View>
+                                    <Text style={styles.menuText}>{i18n.t('shareGroup') || 'Share Group'}</Text>
+                                    <Ionicons name="chevron-forward" size={20} color="#64748B" />
+                                </TouchableOpacity>
+                            </>
+                        )}
                     </View>
                 </View>
 
-                {/* Invites: section is about creating; the list has its own label. */}
+                {/* Invites: only the owner may hand out invites. */}
+                {isOwner && (
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>{i18n.t('inviteSection')}</Text>
                     <View style={styles.card}>
@@ -505,6 +513,7 @@ export default function SettingsScreen() {
                         )}
                     </View>
                 </View>
+                )}
 
                 {/* Danger Zone */}
                 {isOwner && (

@@ -335,3 +335,24 @@ test('convidado não pode adicionar despesa', async () => {
         })
     );
 });
+
+test('membro ativo que não é dono não pode criar convite', async () => {
+    // O convidado entra e o dono aprova: ele passa a ser membro ativo.
+    const approved = groupWithGuest({ inviteToken: TOKEN });
+    approved.members = approved.members.map((member) =>
+        member.id === GUEST ? { ...member, status: 'active' } : member
+    );
+    approved.activeMemberIds = [OWNER, GUEST];
+
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), approved);
+    });
+
+    // Mesmo ativo, não é o dono: não pode convidar.
+    await assertFails(
+        setDoc(doc(db(GUEST), 'invites', 'BBBBBBBBBBBBBBBBBBBBBB'), {
+            ...inviteDoc(),
+            createdBy: GUEST,
+        })
+    );
+});
