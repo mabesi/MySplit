@@ -475,7 +475,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
-| 3d | 🟡 em andamento | 2026-11-24 | Site publicado e `assetlinks.json` servindo 200 `application/json`; `intentFilters` no app; build EAS rodando |
+| 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ⏳ aguardando | — | |
 | 5 | ⏳ aguardando | — | |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
@@ -585,7 +585,20 @@ Quando o App Link está verificado, o Android **nem carrega a página**: o siste
 | `https://apps.mabesi.dev/mysplit/join.html` | ✅ 200 |
 | `intentFilters` (`autoVerify`, pathPrefix `/mysplit/join`) | ✅ no `app.config.ts`, confirmado via `expo config --type introspect` |
 | Parser do link (`utils/deepLink.ts`) | ✅ 11 testes |
-| Build EAS development | 🔄 em execução |
+| Build EAS development | ✅ `7e384960` (versionCode 6) instalado no device |
+
+#### Validação no device (2026-11-24)
+
+| Teste | Resultado |
+|---|---|
+| Fingerprint do APK baixado vs `assetlinks.json` | idênticos (`29:38:B0:D9:…:4F:85`) |
+| `pm get-app-links com.mabesi.mysplit` | **`apps.mabesi.dev: verified`** |
+| Abrir `https://apps.mabesi.dev/mysplit/join.html?t=<token>` | abre o **app**, na aba **Entrar**, com o token preenchido |
+| Abrir `https://apps.mabesi.dev/donate` | abre o **Chrome** — `pathPrefix` limita a captura a `/mysplit/join` |
+
+O dev client novo também trouxe o `expo-crypto`, então o fallback inseguro de
+token deixou de ser usado: convites criados a partir de agora usam CSPRNG real.
+
 
 **Pendente:** adicionar o SHA-256 do **Play App Signing** ao array quando o AAB de produção for assinado pelo Google — sem isso o link funciona em teste e falha no app publicado.
 
