@@ -19,5 +19,10 @@ module.exports = defineConfig([
         languageOptions: {
             globals: { ...globals.jest, ...globals.node },
         },
+        rules: {
+            // Em testes usamos require() de propósito para reimportar módulos
+            // com outro valor de __DEV__.
+            '@typescript-eslint/no-require-imports': 'off',
+        },
     },
 ]);

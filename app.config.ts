@@ -15,6 +15,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     android: {
         package: "com.mabesi.mysplit",
         versionCode: 2,
+        // App Links: https://apps.mabesi.dev/mysplit/join.html?t=<token> abre o
+        // app direto. Requer `apps/.well-known/assetlinks.json` publicado com o
+        // fingerprint deste build. pathPrefix limitado a /mysplit/join para não
+        // capturar URLs dos outros apps hospedados no mesmo domínio.
+        intentFilters: [
+            {
+                action: "VIEW",
+                autoVerify: true,
+                data: [
+                    {
+                        scheme: "https",
+                        host: "apps.mabesi.dev",
+                        pathPrefix: "/mysplit/join"
+                    }
+                ],
+                category: ["BROWSABLE", "DEFAULT"]
+            }
+        ],
         adaptiveIcon: {
             foregroundImage: "./assets/adaptive-icon.png",
             backgroundColor: "#0F172A"

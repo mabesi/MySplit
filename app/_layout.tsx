@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
 import { Platform, Linking } from 'react-native';
 import i18n, { loadSavedLocale } from '../i18n/translations';
+import { extractJoinTarget } from '../utils/deepLink';
 
 // Safe native module loader for mobileAds
 const getMobileAds = () => {
@@ -67,16 +68,13 @@ export default function RootLayout() {
     // Handle deep links
     useEffect(() => {
         const handleDeepLink = (event: { url: string }) => {
-            const url = event.url;
+            const target = extractJoinTarget(event.url);
+            if (!target) return;
 
-            // Parse the URL: mysplit://join?groupId=xxx
-            if (url.includes('mysplit://join')) {
-                const groupId = url.split('groupId=')[1];
-                if (groupId) {
-                    // Navigate to home with the group ID
-                    router.push(`/?joinGroupId=${groupId}`);
-                }
-            }
+            // Both formats land on the home screen with the join field
+            // prefilled; the field accepts an invite token or a legacy group id.
+            const joinId = target.kind === 'invite' ? target.token : target.groupId;
+            router.push({ pathname: '/', params: { joinGroupId: joinId } });
         };
 
         // Handle initial URL (app opened from link)
