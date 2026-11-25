@@ -303,6 +303,7 @@ export default function HomeScreen() {
                                     <TouchableOpacity
                                         style={[styles.langButton, locale === 'en' && styles.activeLang]}
                                         onPress={() => changeLanguage('en')}
+                                        testID="lang-en"
                                         accessibilityRole="radio"
                                         accessibilityState={{ selected: locale === 'en' }}
                                         accessibilityLabel="English"
@@ -313,6 +314,7 @@ export default function HomeScreen() {
                                     <TouchableOpacity
                                         style={[styles.langButton, locale === 'es' && styles.activeLang]}
                                         onPress={() => changeLanguage('es')}
+                                        testID="lang-es"
                                         accessibilityRole="radio"
                                         accessibilityState={{ selected: locale === 'es' }}
                                         accessibilityLabel="Español"
@@ -323,6 +325,7 @@ export default function HomeScreen() {
                                     <TouchableOpacity
                                         style={[styles.langButton, locale === 'pt' && styles.activeLang]}
                                         onPress={() => changeLanguage('pt')}
+                                        testID="lang-pt"
                                         accessibilityRole="radio"
                                         accessibilityState={{ selected: locale === 'pt' }}
                                         accessibilityLabel="Português"
@@ -365,6 +368,7 @@ export default function HomeScreen() {
                                 <TouchableOpacity
                                     style={[styles.tab, activeTab === 'create' && styles.activeTab]}
                                     onPress={() => setActiveTab('create')}
+                                    testID="tab-create"
                                     accessibilityRole="tab"
                                     accessibilityState={{ selected: activeTab === 'create' }}
                                 >
@@ -373,6 +377,7 @@ export default function HomeScreen() {
                                 <TouchableOpacity
                                     style={[styles.tab, activeTab === 'join' && styles.activeTab]}
                                     onPress={() => setActiveTab('join')}
+                                    testID="tab-join"
                                     accessibilityRole="tab"
                                     accessibilityState={{ selected: activeTab === 'join' }}
                                 >
@@ -392,6 +397,7 @@ export default function HomeScreen() {
                                                 value={name}
                                                 onChangeText={setName}
                                                 maxLength={16}
+                                                testID="input-group-name"
                                                 accessibilityLabel={i18n.t('groupNamePlaceholder')}
                                                 textContentType="organizationName"
                                                 returnKeyType="next"
@@ -406,6 +412,7 @@ export default function HomeScreen() {
                                                 value={userName}
                                                 onChangeText={setUserName}
                                                 maxLength={16}
+                                                testID="input-your-name"
                                                 accessibilityLabel={i18n.t('yourNamePlaceholder')}
                                                 textContentType="name"
                                                 autoComplete="name"
@@ -464,6 +471,7 @@ export default function HomeScreen() {
                                                 value={joinId}
                                                 onChangeText={setJoinId}
                                                 autoCapitalize="none"
+                                                testID="input-join-code"
                                                 accessibilityLabel={i18n.t('inviteCodeLabel')}
                                                 accessibilityHint={i18n.t('shareInstructions')}
                                                 returnKeyType="done"
@@ -472,6 +480,7 @@ export default function HomeScreen() {
                                         <TouchableOpacity
                                             style={[styles.button, isLoading && { opacity: 0.7 }]}
                                             onPress={handleJoinGroup}
+                                            testID="button-join-group"
                                             disabled={isLoading}
                                         >
                                             <LinearGradient colors={['#fba74f', '#e09646']} style={styles.gradientButton}>

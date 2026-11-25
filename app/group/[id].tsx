@@ -13,6 +13,7 @@ import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { SyncIndicator } from '../../components/SyncIndicator';
 import { formatCurrencyAmount, formatCurrencyMinor, fromMinorUnits, normalizeCurrency, parseCurrencyAmount, toMinorUnits } from '../../utils/currency';
 import { expenseDateString, formatDateString, parseDateInput, toDateInputValue } from '../../utils/date';
+import { canDeleteExpense } from '../../utils/expenseLogic';
 
 // Settlements are stored as expenses using the translated title, including legacy values.
 const SETTLEMENT_KEYS = ['Settlement', 'Quitação', 'Quitación'];
@@ -475,27 +476,74 @@ export default function GroupDetails() {
                                             {formatDateString(expenseDisplayDate(item), i18n.locale)}
                                         </Text>
                                     </View>
-                                    {/* Delete button - only for creator or group owner */}
-                                    {(item.createdBy === userId || currentGroup.ownerId === userId) && (
-                                        <TouchableOpacity
-                                            onPress={() => {
-                                                Alert.alert(
-                                                    i18n.t('remove'),
-                                                    i18n.t('confirmDelete'),
-                                                    [
-                                                        { text: i18n.t('cancel'), style: 'cancel' },
-                                                        { text: i18n.t('remove'), style: 'destructive', onPress: () => deleteExpense(item.id) }
-                                                    ]
-                                                );
-                                            }}
-                                            style={styles.deleteButton}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
-                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                        >
-                                            <Ionicons name="trash-outline" size={16} color="#EF4444" />
-                                        </TouchableOpacity>
-                                    )}
+                                    {/* Delete is blocked when a later settlement depends on
+                                        this expense, and settlements are owner-only. */}
+                                    {(() => {
+                                        const decision = canDeleteExpense(currentGroup, item, userId);
+
+                                        if (decision.allowed) {
+                                            return (
+                                                <TouchableOpacity
+                                                    onPress={() => {
+                                                        Alert.alert(
+                                                            i18n.t('remove'),
+                                                            i18n.t('confirmDelete'),
+                                                            [
+                                                                { text: i18n.t('cancel'), style: 'cancel' },
+                                                                {
+                                                                    text: i18n.t('remove'),
+                                                                    style: 'destructive',
+                                                                    onPress: async () => {
+                                                                        const result = await deleteExpense(item.id);
+                                                                        if (!result.success) {
+                                                                            Alert.alert(i18n.t('error'), i18n.t('deleteBlockedSettled'));
+                                                                        }
+                                                                    }
+                                                                }
+                                                            ]
+                                                        );
+                                                    }}
+                                                    style={styles.deleteButton}
+                                                    testID={`delete-expense-${item.id}`}
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
+                                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                                >
+                                                    <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                                                </TouchableOpacity>
+                                            );
+                                        }
+
+                                        if (decision.reason === 'has_later_settlement') {
+                                            return (
+                                                <View
+                                                    style={styles.deleteButton}
+                                                    accessible
+                                                    accessibilityRole="image"
+                                                    accessibilityLabel={i18n.t('deleteBlockedSettled')}
+                                                    testID={`delete-blocked-${item.id}`}
+                                                >
+                                                    <Ionicons name="lock-closed-outline" size={16} color="#64748B" />
+                                                </View>
+                                            );
+                                        }
+
+                                        if (decision.reason === 'settlement_owner_only') {
+                                            return (
+                                                <View
+                                                    style={styles.deleteButton}
+                                                    accessible
+                                                    accessibilityRole="image"
+                                                    accessibilityLabel={i18n.t('deleteBlockedSettlementOwner')}
+                                                    testID={`delete-blocked-${item.id}`}
+                                                >
+                                                    <Ionicons name="lock-closed-outline" size={16} color="#64748B" />
+                                                </View>
+                                            );
+                                        }
+
+                                        return null;
+                                    })()}
                                 </View>
                             );
                         }}
@@ -563,6 +611,7 @@ export default function GroupDetails() {
                                 setIsFabExpanded(false);
                                 setShowAddMember(true);
                             }}
+                            testID="fab-add-member"
                             accessibilityRole="button"
                             accessibilityLabel={i18n.t('addMember')}
                         >
@@ -572,6 +621,7 @@ export default function GroupDetails() {
                             style={[styles.fab, { backgroundColor: '#fba74f', marginBottom: 16 }]}
                             accessibilityRole="button"
                             accessibilityLabel={i18n.t('addExpense')}
+                            testID="fab-add-expense"
                             onPress={() => {
                                 setIsFabExpanded(false);
 
@@ -604,6 +654,7 @@ export default function GroupDetails() {
                 <TouchableOpacity
                     style={[styles.fab, { backgroundColor: isFabExpanded ? '#475569' : '#fba74f' }]}
                     onPress={() => setIsFabExpanded(!isFabExpanded)}
+                    testID="fab-expand"
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isFabExpanded }}
                     accessibilityLabel={isFabExpanded ? i18n.t('close') : i18n.t('addExpense')}
@@ -631,6 +682,7 @@ export default function GroupDetails() {
                         <Text style={styles.modalTitle}>{i18n.t('addExpense')}</Text>
                         <TextInput
                             style={styles.input}
+                            testID="input-expense-title"
                             accessibilityLabel={i18n.t('whatFor')}
                             returnKeyType="next"
                             placeholder={i18n.t('whatFor')}
@@ -640,6 +692,7 @@ export default function GroupDetails() {
                         />
                         <TextInput
                             style={styles.input}
+                            testID="input-expense-amount"
                             accessibilityLabel={`${i18n.t('amount')} (${currency})`}
                             returnKeyType="done"
                             placeholder={`${i18n.t('amount')} (${currency})`}

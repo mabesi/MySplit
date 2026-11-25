@@ -1,0 +1,62 @@
+appId: com.mabesi.mysplit
+---
+# Valida a política de exclusão depois de um acerto:
+# 1. cria uma despesa nova
+# 2. registra um acerto
+# 3. as despesas anteriores ao acerto perdem o botão de excluir (cadeado)
+# 4. ao excluir o acerto, o botão volta
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+- tapOn: "CALDAS"
+- extendedWaitUntil:
+    visible: "Despesas"
+    timeout: 20000
+
+# --- nova despesa ---
+- tapOn:
+    id: "fab-expand"
+- tapOn:
+    id: "fab-add-expense"
+- tapOn:
+    id: "input-expense-title"
+- inputText: "Jantar"
+- tapOn:
+    id: "input-expense-amount"
+- inputText: "20"
+- hideKeyboard
+- tapOn: "Plínio"
+- tapOn: "Salvar"
+- extendedWaitUntil:
+    visible: "Jantar"
+    timeout: 15000
+
+# --- acerto ---
+- tapOn: "Saldos"
+- extendedWaitUntil:
+    visible: "Quitar"
+    timeout: 10000
+- tapOn: "Quitar"
+- tapOn: "Salvar"
+- extendedWaitUntil:
+    visible: "Tudo quitado.*"
+    timeout: 15000
+
+# --- despesas anteriores ficam bloqueadas ---
+- tapOn: "Despesas"
+- extendedWaitUntil:
+    visible:
+        id: "delete-blocked-.*"
+    timeout: 10000
+- assertVisible: "Jantar"
+
+# --- excluir o acerto (dono) e conferir que as despesas voltam a ser excluíveis ---
+- tapOn:
+    id: "delete-expense-.*"
+    index: 0
+- tapOn: "Remover"
+- extendedWaitUntil:
+    notVisible:
+        id: "delete-blocked-.*"
+    timeout: 10000

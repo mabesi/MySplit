@@ -26,6 +26,7 @@ import { fromMinorUnits, normalizeCurrency, toMinorUnits } from '../utils/curren
 import { getDeviceCurrency } from '../utils/deviceCurrency';
 import { SyncStatus } from '../utils/sync';
 import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteService';
+import { canDeleteExpense } from '../utils/expenseLogic';
 // @ts-ignore
 import { auth as firebaseAuth } from '../firebaseConfig';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
@@ -49,7 +50,7 @@ interface GroupContextType {
     addExpense: (title: string, amount: number, paidBy: string, splitAmong: string[], date?: number, dateString?: string, options?: { settlement?: boolean }) => Promise<void>;
     addMember: (name: string) => Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'error' }>;
     removeMember: (memberId: string) => Promise<void>;
-    deleteExpense: (expenseId: string) => Promise<void>;
+    deleteExpense: (expenseId: string) => Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' }>;
     deleteGroup: () => Promise<void>;
     updateGroupImage: (url: string) => Promise<void>;
     updateGroupCurrency: (currency: string) => Promise<void>;
@@ -943,25 +944,39 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // ========== DELETE EXPENSE ==========
     const deleteExpense = async (expenseId: string) => {
-        if (!currentGroup) return;
-
         const base = currentGroupRef.current ?? currentGroup;
+        if (!base) return { success: false, status: 'not_found' as const };
+
+        const expense = base.expenses.find(item => item.id === expenseId);
+        if (!expense) return { success: false, status: 'not_found' as const };
+
+        // Deleting an expense after a settlement would leave the settlement
+        // alone and invert who owes whom; deleting the settlement itself is an
+        // owner-only operation.
+        const decision = canDeleteExpense(base, expense, userId);
+        if (!decision.allowed) {
+            logger.warn(`[DeleteExpense] blocked: ${decision.reason}`);
+            return { success: false, status: decision.reason };
+        }
+
         const updatedGroup = {
             ...base,
             expenses: base.expenses.filter(e => e.id !== expenseId),
             updatedAt: Date.now()
         };
 
-        pendingGroups.current.add(currentGroup.id);
+        pendingGroups.current.add(base.id);
         await saveGroupLocally(updatedGroup);
         commitGroup(updatedGroup);
 
         await enqueueOperation({
             id: makeOperationId('expense-delete'),
-            groupId: currentGroup.id,
+            groupId: base.id,
             type: 'deleteExpense',
             payload: { expenseId }
         });
+
+        return { success: true };
     };
 
     // ========== DELETE GROUP ==========

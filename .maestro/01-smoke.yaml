@@ -1,0 +1,8 @@
+appId: com.mabesi.mysplit
+---
+# Abre o dev client apontando para o Metro local e confere a home.
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+- assertVisible: "Criar Grupo"

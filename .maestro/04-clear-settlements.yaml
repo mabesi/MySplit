@@ -1,0 +1,14 @@
+appId: com.mabesi.mysplit
+---
+# Remove todos os acertos do grupo e confirma que as despesas anteriores
+# voltam a ser excluíveis (nenhum cadeado restante).
+- repeat:
+    while:
+      visible: "Remover: Quitação"
+    commands:
+      - tapOn: "Remover: Quitação"
+      - tapOn: "Remover"
+- extendedWaitUntil:
+    notVisible:
+        id: "delete-blocked-.*"
+    timeout: 15000

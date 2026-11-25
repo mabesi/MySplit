@@ -356,3 +356,109 @@ test('membro ativo que não é dono não pode criar convite', async () => {
         })
     );
 });
+
+test('membro pode excluir a própria despesa comum', async () => {
+    const group = groupDoc({
+        members: [
+            { id: OWNER, name: 'Dono', status: 'active' },
+            { id: GUEST, name: 'Convidado', status: 'active' },
+        ],
+        memberIds: [OWNER, GUEST],
+        activeMemberIds: [OWNER, GUEST],
+        expenses: [
+            {
+                id: 'e1', title: 'Mercado', amount: 1000, paidBy: GUEST,
+                splitAmong: [GUEST], date: CREATED_AT, createdBy: GUEST, createdAt: CREATED_AT,
+            },
+        ],
+    });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertSucceeds(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            ...group,
+            expenses: [],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('membro não pode excluir despesa de outra pessoa', async () => {
+    const group = groupDoc({
+        members: [
+            { id: OWNER, name: 'Dono', status: 'active' },
+            { id: GUEST, name: 'Convidado', status: 'active' },
+        ],
+        memberIds: [OWNER, GUEST],
+        activeMemberIds: [OWNER, GUEST],
+        expenses: [
+            {
+                id: 'e1', title: 'Mercado', amount: 1000, paidBy: OWNER,
+                splitAmong: [OWNER], date: CREATED_AT, createdBy: OWNER, createdAt: CREATED_AT,
+            },
+        ],
+    });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            ...group,
+            expenses: [],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('membro não pode excluir acerto', async () => {
+    const group = groupDoc({
+        members: [
+            { id: OWNER, name: 'Dono', status: 'active' },
+            { id: GUEST, name: 'Convidado', status: 'active' },
+        ],
+        memberIds: [OWNER, GUEST],
+        activeMemberIds: [OWNER, GUEST],
+        expenses: [
+            {
+                id: 's1', title: 'Acerto', settlement: true, amount: 500, paidBy: GUEST,
+                splitAmong: [OWNER], date: CREATED_AT, createdBy: GUEST, createdAt: CREATED_AT,
+            },
+        ],
+    });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            ...group,
+            expenses: [],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('dono pode excluir acerto', async () => {
+    const group = groupDoc({
+        expenses: [
+            {
+                id: 's1', title: 'Acerto', settlement: true, amount: 500, paidBy: OWNER,
+                splitAmong: [OWNER], date: CREATED_AT, createdBy: OWNER, createdAt: CREATED_AT,
+            },
+        ],
+    });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'groups', GROUP_ID), {
+            ...group,
+            expenses: [],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});

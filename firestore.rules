@@ -221,6 +221,26 @@ service cloud.firestore {
         next.expenses.size() == oldData.expenses.size();
     }
 
+    /**
+     * A non-owner member may remove exactly one expense, and only one they
+     * created and that is not a settlement. Settlements are payment records;
+     * only the owner may remove them.
+     */
+    function memberExpenseDelete(oldData, next) {
+      let removed = oldData.expenses.removeAll(next.expenses);
+      return uid() in oldData.get('memberIds', []) &&
+        oldData.ownerId != uid() &&
+        next.id == oldData.id &&
+        next.ownerId == oldData.ownerId &&
+        next.createdAt == oldData.createdAt &&
+        next.version == oldData.version &&
+        next.members == oldData.members &&
+        next.expenses.size() == oldData.expenses.size() - 1 &&
+        removed.size() == 1 &&
+        removed[0].createdBy == uid() &&
+        removed[0].get('settlement', false) == false;
+    }
+
     function canUpdate(oldData) {
       let next = request.resource.data;
       let owner = oldData.ownerId == uid();
@@ -300,6 +320,14 @@ service cloud.firestore {
         request.resource.data.activeMemberIds == [uid()];
 
       allow update: if canUpdate(resource.data);
+
+      allow update: if signedIn() &&
+        memberExpenseDelete(resource.data, request.resource.data) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'name', 'ownerId', 'createdAt', 'updatedAt', 'version',
+          'members', 'expenses', 'memberIds', 'activeMemberIds',
+          'currency', 'imageUrl'
+        ]);
 
       allow delete: if isOwner(resource.data);
     }

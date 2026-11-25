@@ -1,0 +1,72 @@
+appId: com.mabesi.mysplit
+---
+# Fluxo completo: criar grupo, adicionar despesa, excluir a despesa e limpar.
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+
+# --- criar grupo ---
+- tapOn:
+    id: "tab-create"
+- tapOn:
+    id: "input-group-name"
+- inputText: "E2E MAESTRO"
+- tapOn:
+    id: "input-your-name"
+- inputText: "Testador"
+- tapOn: "Selecionar moeda"
+- extendedWaitUntil:
+    visible: "BRL"
+    timeout: 10000
+- tapOn: "BRL"
+- tapOn:
+    id: "button-create-group"
+
+# --- grupo aberto ---
+- extendedWaitUntil:
+    visible: "E2E MAESTRO"
+    timeout: 25000
+- assertVisible: "R\\$ 0,00"
+
+# --- adicionar despesa ---
+- tapOn:
+    id: "fab-expand"
+- tapOn:
+    id: "fab-add-expense"
+- extendedWaitUntil:
+    visible: "Adicionar Despesa"
+    timeout: 10000
+- tapOn:
+    id: "input-expense-title"
+- inputText: "Cafe"
+- tapOn:
+    id: "input-expense-amount"
+- inputText: "12,50"
+- tapOn: "Testador"
+- tapOn: "Salvar"
+- extendedWaitUntil:
+    visible: "Cafe"
+    timeout: 15000
+- assertVisible: "R\\$ 12,50"
+
+# --- excluir a despesa ---
+- tapOn:
+    id: "delete-expense-.*"
+- tapOn: "Remover"
+- extendedWaitUntil:
+    notVisible: "Cafe"
+    timeout: 10000
+- assertVisible: "Ainda não há despesas\\."
+
+# --- limpar: excluir o grupo de teste ---
+- tapOn: "Configurações do Grupo"
+- extendedWaitUntil:
+    visible: "Excluir Grupo"
+    timeout: 10000
+- tapOn: "Excluir Grupo"
+- tapOn: "Excluir"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 20000
+- assertNotVisible: "E2E MAESTRO"

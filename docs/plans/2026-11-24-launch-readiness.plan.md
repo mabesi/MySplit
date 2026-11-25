@@ -347,6 +347,35 @@ Ordem de extração, um passo por commit, cada um com a suíte verde:
 
 ---
 
+## Etapa 3e — Política de exclusão quando há acertos `[NOVA, vinda do E2E]`
+
+**Problema:** um acerto é uma linha de despesa (`settlement: true`) que registra um
+pagamento. Apagar a despesa original depois do acerto não desfaz a dívida: o
+acerto fica sozinho e o saldo **inverte** (quem já pagou passa a dever).
+
+**Política implementada:**
+
+| Regra | Onde |
+|---|---|
+| Despesa comum não pode ser excluída se existe acerto **posterior** (por `createdAt`) | `utils/expenseLogic.ts` → UI + contexto |
+| Acerto só pode ser excluído pelo **dono do grupo** | idem + regra do Firestore |
+| Ao excluir o acerto, as despesas anteriores voltam a ser excluíveis | consequência direta (avaliação é ao vivo) |
+| Membro pode excluir a **própria** despesa comum; não pode excluir a de outro nem acerto | `memberExpenseDelete` nas regras |
+
+**UI:** quando bloqueado, o botão de lixeira vira um **cadeado** com rótulo acessível
+("Não é possível excluir: há um acerto posterior…", "Somente o dono pode excluir acertos").
+
+**Testes:** 11 unitários (`expenseLogic`) + 4 de regra no emulador (membro exclui a
+própria, não exclui a de outro, não exclui acerto, dono exclui acerto). Regras deployadas.
+
+**E2E (Maestro):** `.maestro/03-settlement-lock.yaml` cria despesa → acerta → verifica
+que o cadeado aparece; `.maestro/04-clear-settlements.yaml` remove os acertos e
+verifica que o cadeado some.
+
+**Achado colateral durante o E2E:** o teclado do Android cobre os botões dos modais
+de despesa/membro — é preciso fechar o teclado para salvar. Fica como item de UX
+(Etapa 6/7) porque envolve comportamento visual.
+
 ## Etapa 5 — Acessibilidade `[SEM MUDANÇA VISÍVEL]`
 
 Ordenado por ganho/diff:
@@ -510,12 +539,13 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
+| 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ⏳ aguardando | — | |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
-| 8 | ⏳ aguardando | — | |
+| 8 | 🟡 parcial | 2026-11-24 | Maestro instalado; fluxos 01, 03 e 04 verdes; fluxo 02 (criar grupo) pendente de ajuste no seletor de moeda |
 | 9 | ⏳ aguardando | — | |
 
 ---
