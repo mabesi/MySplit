@@ -76,9 +76,9 @@ export default function GroupDetails() {
         joinGroup(id).then(res => {
             if (res.status === 'group_not_found') {
                 Alert.alert(
-                    i18n.t('error') || 'Error',
-                    i18n.t('groupNotFound') || 'Group not found',
-                    [{ text: 'OK', onPress: () => router.replace('/') }]
+                    i18n.t('error'),
+                    i18n.t('groupNotFound'),
+                    [{ text: i18n.t('ok'), onPress: () => router.replace('/') }]
                 );
             } else if (res.status === 'needs_name') {
                 // The visitor is not a member yet. Send them to the join form
@@ -87,8 +87,8 @@ export default function GroupDetails() {
                 router.replace({ pathname: '/', params: { joinGroupId: id } });
             } else if (res.status === 'error') {
                 Alert.alert(
-                    i18n.t('error') || 'Error',
-                    i18n.t('joinError') || 'Error joining group'
+                    i18n.t('error'),
+                    i18n.t('joinError')
                 );
             }
         });
@@ -97,9 +97,9 @@ export default function GroupDetails() {
         const unsubscribe = subscribeToGroup(id, (updatedGroup) => {
             if (!updatedGroup) {
                 Alert.alert(
-                    i18n.t('error') || 'Error',
-                    i18n.t('groupNotFound') || 'Group not found',
-                    [{ text: 'OK', onPress: () => router.replace('/') }]
+                    i18n.t('error'),
+                    i18n.t('groupNotFound'),
+                    [{ text: i18n.t('ok'), onPress: () => router.replace('/') }]
                 );
             }
         });
@@ -197,7 +197,7 @@ export default function GroupDetails() {
                                 }
                             }}
                         >
-                            <Text style={styles.buttonText}>{i18n.t('checkStatus') || 'Check Status'}</Text>
+                            <Text style={styles.buttonText}>{i18n.t('checkStatus')}</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -361,14 +361,14 @@ export default function GroupDetails() {
                     <TouchableOpacity
                         onPress={async () => {
                             await Clipboard.setStringAsync(currentGroup.id);
-                            Alert.alert(i18n.t('copied') || 'Copied!', i18n.t('groupIdCopied') || 'Group ID copied to clipboard');
+                            Alert.alert(i18n.t('copied'), i18n.t('groupIdCopied'));
                         }}
                         style={styles.idContainer}
                         accessibilityRole="button"
                         accessibilityLabel={`${i18n.t('copyGroupId')}: ${currentGroup.id}`}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                        <Text style={styles.headerId}>ID: {currentGroup.id}</Text>
+                        <Text style={styles.headerId}>{i18n.t('groupIdLabel')}: {currentGroup.id}</Text>
                         <Ionicons name="copy-outline" size={12} color="#6366F1" style={{ marginLeft: 4 }} />
                     </TouchableOpacity>
                 </View>
@@ -481,7 +481,7 @@ export default function GroupDetails() {
                                             onPress={() => {
                                                 Alert.alert(
                                                     i18n.t('remove'),
-                                                    i18n.t('confirmDelete') || 'Delete this expense?',
+                                                    i18n.t('confirmDelete'),
                                                     [
                                                         { text: i18n.t('cancel'), style: 'cancel' },
                                                         { text: i18n.t('remove'), style: 'destructive', onPress: () => deleteExpense(item.id) }
@@ -507,7 +507,7 @@ export default function GroupDetails() {
                     <ScrollView style={styles.scrollContent} contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
                         <Text style={styles.sectionTitle}>{i18n.t('netBalances')}</Text>
                         {balances.length === 0 ? (
-                            <Text style={styles.emptyText}>No members yet</Text>
+                            <Text style={styles.emptyText}>{i18n.t('noMembers')}</Text>
                         ) : (
                             balances.map(b => (
                                 <View key={b.memberId} style={styles.balanceItem}>
@@ -653,12 +653,14 @@ export default function GroupDetails() {
                             }}
                         />
 
-                        <Text style={styles.label}>{i18n.t('date') || 'Date'}</Text>
+                        <Text style={styles.label}>{i18n.t('date')}</Text>
                         <TouchableOpacity
                             style={styles.input}
                             onPress={() => setShowDatePicker(true)}
                         >
-                            <Text style={{ color: '#F8FAFC', paddingVertical: 4 }}>{expenseDate}</Text>
+                            <Text style={{ color: '#F8FAFC', paddingVertical: 4 }}>
+                                {formatDateString(expenseDate, i18n.locale)}
+                            </Text>
                         </TouchableOpacity>
                         {showDatePicker && (
                             <DateTimePicker

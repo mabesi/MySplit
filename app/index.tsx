@@ -1,6 +1,6 @@
 import { logger } from '../utils/logger';
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView, TextInput, Linking, Alert, KeyboardAvoidingView, RefreshControl } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image, ScrollView, TextInput, Linking, Alert, KeyboardAvoidingView, RefreshControl, Platform } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useGroup } from '../context/GroupContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -92,7 +92,7 @@ const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
                     <View style={styles.pendingBadgeContainer}>
                         <View style={styles.pendingBadge}>
                             <Ionicons name="time" size={11} color="#FFF" />
-                            <Text style={styles.pendingBadgeText}>{i18n.t('pending') || 'Pendente'}</Text>
+                            <Text style={styles.pendingBadgeText}>{i18n.t('pending')}</Text>
                         </View>
                     </View>
                 )}
@@ -121,6 +121,9 @@ export default function HomeScreen() {
     const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
     const [locale, setLocale] = useState(i18n.locale);
     const [refreshing, setRefreshing] = useState(false);
+    // Two quick taps used to create two groups: the id is random and the
+    // provider only re-renders after the next frame. A ref is synchronous.
+    const submittingRef = useRef(false);
     const insets = useSafeAreaInsets();
     const { joinGroupId } = useLocalSearchParams<{ joinGroupId?: string }>();
     const [currency, setCurrency] = useState('');
@@ -151,8 +154,11 @@ export default function HomeScreen() {
     };
 
     const handleCreate = async () => {
+        if (submittingRef.current) return;
         if (!name || !userName) return alert(i18n.t('fillAllFields'));
         if (!currency) return alert(i18n.t('chooseCurrency'));
+
+        submittingRef.current = true;
         try {
             const id = await createGroup(name.toUpperCase(), userName, currency);
             if (id) {
@@ -162,14 +168,20 @@ export default function HomeScreen() {
             }
         } catch {
             // Error already handled in context
+        } finally {
+            submittingRef.current = false;
         }
     };
 
     const handleJoinGroup = async () => {
+        if (submittingRef.current) return;
         if (!joinId || !userName) {
             alert(i18n.t('fillAllFields'));
             return;
         }
+
+        submittingRef.current = true;
+        try {
 
         // The same field accepts an invite token (22 url-safe chars) or a legacy
         // group id, so links shared before the invite change keep working.
@@ -194,11 +206,11 @@ export default function HomeScreen() {
                     router.push(`/group/${targetGroupId}`);
                 } else if (result.isActive === false) {
                     Alert.alert(
-                        i18n.t('alreadyMember') || 'Already a member',
-                        i18n.t('awaitingApproval') || 'Your request is awaiting approval by the group creator.',
+                        i18n.t('alreadyMember'),
+                        i18n.t('awaitingApproval'),
                         [
                             {
-                                text: i18n.t('openGroup') || 'Open Group',
+                                text: i18n.t('openGroup'),
                                 onPress: () => {
                                     setJoinId('');
                                     setUserName('');
@@ -209,12 +221,12 @@ export default function HomeScreen() {
                     );
                 } else {
                     Alert.alert(
-                        i18n.t('alreadyMember') || 'Already a member',
+                        i18n.t('alreadyMember'),
                         i18n.t('alreadyMemberMessage', { name: result.memberName || '', newName: userName }),
                         [
                             { text: i18n.t('cancel'), style: 'cancel' },
                             {
-                                text: i18n.t('openGroup') || 'Open Group',
+                                text: i18n.t('openGroup'),
                                 onPress: () => {
                                     setJoinId('');
                                     setUserName('');
@@ -240,14 +252,17 @@ export default function HomeScreen() {
             } else if (result.status === 'invite_invalid') {
                 Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
             } else if (result.status === 'name_reserved') {
-                Alert.alert(i18n.t('error'), i18n.t('nameReservedOwner') || 'This name belongs to the group creator');
+                Alert.alert(i18n.t('error'), i18n.t('nameReservedOwner'));
             } else if (result.status === 'name_taken') {
-                Alert.alert(i18n.t('error'), i18n.t('nameTaken') || 'Name already taken');
+                Alert.alert(i18n.t('error'), i18n.t('nameTaken'));
             } else if (result.status === 'group_not_found') {
-                Alert.alert(i18n.t('error'), i18n.t('groupNotFound') || 'Group not found');
+                Alert.alert(i18n.t('error'), i18n.t('groupNotFound'));
             } else {
-                Alert.alert(i18n.t('error'), i18n.t('joinError') || 'Error joining group');
+                Alert.alert(i18n.t('error'), i18n.t('joinError'));
             }
+        }
+        } finally {
+            submittingRef.current = false;
         }
     };
 
@@ -255,7 +270,7 @@ export default function HomeScreen() {
         <ScreenWrapper useBottomInset={false}>
             <KeyboardAvoidingView
                 style={styles.container}
-                behavior="padding"
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
                 <ScrollView
                     contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 80 }]}
@@ -327,7 +342,7 @@ export default function HomeScreen() {
                     {myGroups.length > 0 ? (
                         <View style={styles.section}>
                             <View style={styles.sectionHeaderBox}>
-                                <Text style={styles.sectionTitle}>{i18n.t('myGroups') || 'My Groups'}</Text>
+                                <Text style={styles.sectionTitle}>{i18n.t('myGroups')}</Text>
                             </View>
                             <View style={styles.groupsGrid}>
                                 {myGroups.map((groupId) => (
@@ -339,7 +354,7 @@ export default function HomeScreen() {
                         </View>
                     ) : (
                         <View style={styles.section}>
-                            <Text style={styles.sectionTitle}>{i18n.t('createNewGroup') || 'Create a New Group to Split!'}</Text>
+                            <Text style={styles.sectionTitle}>{i18n.t('createNewGroup')}</Text>
                         </View>
                     )}
 
@@ -419,7 +434,7 @@ export default function HomeScreen() {
                                         >
                                             <LinearGradient colors={['#35b288', '#22a699']} style={styles.gradientButton}>
                                                 <Text style={styles.buttonText}>
-                                                    {isLoading ? 'Creating...' : i18n.t('createGroup')}
+                                                    {isLoading ? i18n.t('creating') : i18n.t('createGroup')}
                                                 </Text>
                                             </LinearGradient>
                                         </TouchableOpacity>
@@ -461,7 +476,7 @@ export default function HomeScreen() {
                                         >
                                             <LinearGradient colors={['#fba74f', '#e09646']} style={styles.gradientButton}>
                                                 <Text style={styles.buttonText}>
-                                                    {isLoading ? 'Joining...' : i18n.t('joinGroup')}
+                                                    {isLoading ? i18n.t('joining') : i18n.t('joinGroup')}
                                                 </Text>
                                             </LinearGradient>
                                         </TouchableOpacity>

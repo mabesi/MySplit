@@ -24,8 +24,8 @@ export default function DonateScreen() {
             // Fallback: if ad didn't load, still show thank you message
             Alert.alert(
                 i18n.t('success'),
-                i18n.t('adThankYou') + '\n\n(Ad could not be loaded, but thank you for your support!)',
-                [{ text: 'OK' }]
+                `${i18n.t('adThankYou')}\n\n${i18n.t('adNotLoaded')}`,
+                [{ text: i18n.t('ok') }]
             );
         }
     };
@@ -36,7 +36,7 @@ export default function DonateScreen() {
                 i18n.t('success'),
                 i18n.t('adThankYou'),
                 [{
-                    text: 'OK',
+                    text: i18n.t('ok'),
                     onPress: () => {
                         // Reset reward state after user dismisses alert
                         if (resetReward) resetReward();

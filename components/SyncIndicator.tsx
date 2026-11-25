@@ -19,19 +19,19 @@ export const SyncIndicator: React.FC<SyncIndicatorProps> = ({
         synced: {
             color: '#10B981', // green
             icon: 'check-circle' as const,
-            text: i18n.t('synced') || 'Synced',
+            text: i18n.t('synced'),
             label: '●'
         },
         pending: {
             color: '#F59E0B', // amber
             icon: 'sync' as const,
-            text: i18n.t('syncing') || 'Syncing...',
+            text: i18n.t('syncing'),
             label: '⟳'
         },
         offline: {
             color: '#6B7280', // gray
             icon: 'cloud-off' as const,
-            text: i18n.t('offline') || 'Offline',
+            text: i18n.t('offline'),
             label: '○'
         }
     };

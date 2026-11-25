@@ -192,7 +192,7 @@ export default function SettingsScreen() {
         try {
             await updateGroupImage(imageUrl);
             setImageUrl('');
-            Alert.alert(i18n.t('success') || 'Success', i18n.t('imageUpdated') || 'Group image updated');
+            Alert.alert(i18n.t('success'), i18n.t('imageUpdated'));
         } finally {
             setSavingImage(false);
         }
@@ -416,7 +416,7 @@ export default function SettingsScreen() {
                                     <View style={styles.menuIcon}>
                                         <Ionicons name="share-outline" size={20} color="#35b288" />
                                     </View>
-                                    <Text style={styles.menuText}>{i18n.t('shareGroup') || 'Share Group'}</Text>
+                                    <Text style={styles.menuText}>{i18n.t('shareGroup')}</Text>
                                     <Ionicons name="chevron-forward" size={20} color="#64748B" />
                                 </TouchableOpacity>
                             </>
@@ -568,7 +568,7 @@ export default function SettingsScreen() {
                     <Ionicons name="checkmark-circle" size={26} color="#16A34A" style={styles.shareNoticeIcon} />
                     <View style={styles.shareNoticeContent}>
                         <Text style={styles.shareNoticeTitle}>
-                            {i18n.t('groupIdCopied') || 'Group ID Copied!'}
+                            {i18n.t('groupIdCopied')}
                         </Text>
                         <Text style={styles.shareNoticeMessage}>
                             {i18n.t('groupIdCopiedMessage')}

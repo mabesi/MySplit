@@ -411,6 +411,24 @@ Ordenado por ganho/diff:
 - `KeyboardAvoidingView` com `behavior` fixo no Android (`index.tsx:229`) + ausência nos modais.
 
 **Aceite:** zero strings fora de `translations.ts`; paridade 3 locales mantida; teste de paridade de chaves no CI.
+### Resultado da execução (2026-11-24)
+
+| Item | Resultado |
+|---|---|
+| Strings hardcoded | `Creating...`, `Joining...`, `No members yet`, texto do anúncio → chaves `creating`, `joining`, `noMembers`, `adNotLoaded` |
+| `i18n.t(...) \|\| 'fallback'` | **30 ocorrências removidas** (código morto: `enableFallback` nunca devolve falsy) |
+| `'OK'` e prefixo `ID:` | chaves `ok` e `groupIdLabel` |
+| Data no modal | passou a usar `formatDateString`, igual à lista (antes mostrava `2026-11-24` cru) |
+| Duplo submit na home | `submittingRef` em `handleCreate` e `handleJoinGroup` |
+| `KeyboardAvoidingView` | `behavior` só no iOS (evita padding duplo no Android) |
+| `CurrencyPicker` vazio | estado "Nenhum resultado" (feito na Etapa 5) |
+
+**Verificado no device:** a data no modal aparece como `24/11/2026`, e a navegação/entrada continuam funcionando sem erro no log.
+
+**Fora do escopo desta etapa (precisa de aprovação de mudança visual):** feedback após excluir despesa ou remover membro. É uma adição de UI (toast/aviso), não uma correção invisível.
+
+**Nota para o CI:** a paridade de chaves hoje é **169/169/169**, verificada manualmente. Um teste automatizado de paridade fica como follow-up barato.
+
 
 ---
 
@@ -496,7 +514,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 4 | ⏳ aguardando | — | |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
-| 7 | ⏳ aguardando | — | |
+| 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ⏳ aguardando | — | |
 | 9 | ⏳ aguardando | — | |
 
