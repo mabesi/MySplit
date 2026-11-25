@@ -362,7 +362,24 @@ Por que 28 dias e não "mês calendário": comparar `YYYY-MM` com o relógio do 
 deixa um device com data adiantada gravar um mês futuro e congelar as atualizações.
 Com janela fixa, o pior caso é uma escrita extra por mês.
 
-> ⚠️ **Ação manual pendente:** criar a política de TTL no **console do Google Cloud**
+> ⚠️ **BLOQUEADO (2026-11-25):** o TTL **exige o plano Blaze** — a documentação de
+> preços lista "TTL deletes" entre os recursos sem uso gratuito. A ativação do Blaze
+> está falhando na conta de pagamento, então a etapa foi adiada.
+>
+> **Enquanto isso a retenção NÃO é aplicada.** Os campos são gravados (metadados
+> inofensivos), mas nada é apagado. A política de privacidade publicada promete
+> exclusão automática em 12 meses — promessa que hoje não é cumprida.
+>
+> **Antes do lançamento, escolher uma das duas:**
+> 1. Blaze + política de TTL no Cloud Console (30 segundos, custo ~zero); ou
+> 2. Limpeza agendada por GitHub Action com service account (`--dry-run` por padrão),
+>    que não exige billing.
+>
+> Se nenhuma das duas entrar antes do lançamento, o texto da política precisa ser
+> flexibilizado (ex.: "podem ser excluídos") para não prometer algo que o sistema
+> não faz.
+>
+> **Passo a passo quando o Blaze liberar:** criar a política de TTL no **console do Google Cloud**
 > (não no Firebase): `console.cloud.google.com/firestore/databases` → selecionar o
 > banco → **Time-to-live** → Create Policy → collection group `groups`, field
 > `expiresAt`.
@@ -588,7 +605,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
-| 3f | ✅ concluída (falta TTL no console) | 2026-11-24 | Retenção 12 meses, auto-saída com saldo zero, furo de membros fechado |
+| 3f | 🟡 código pronto, exclusão bloqueada | 2026-11-25 | Campos + auto-saída + regra implementados; **TTL exige Blaze** e o billing está com erro na conta de pagamento |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ⏳ aguardando | — | |
