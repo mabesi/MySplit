@@ -1,23 +1,19 @@
 import { logger } from '../utils/logger';
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
-import { AppState, Alert } from 'react-native';
-import NetInfo from '@react-native-community/netinfo';
+import { Alert } from 'react-native';
 import { Group, Expense, Member } from '../types';
 import { GroupSnapshotMeta, StorageService } from '../services/StorageInterface';
 import { FirebaseService } from '../services/FirebaseService';
 import { MockService } from '../services/MockService';
 import { LocalGroupStore } from '../services/LocalGroupStore';
-import { OperationQueue, NewOperation } from '../services/OperationQueue';
-import { OperationProcessor } from '../services/OperationProcessor';
+import { OperationQueue } from '../services/OperationQueue';
 import {
     applyMemberApproval,
     applyMemberRemoval,
-    deriveMemberIds,
     findNameConflict,
     normalizeGroupMemberIds,
     prepareMemberApproval,
-    sameStringArray,
     withMemberIds
 } from '../utils/memberLogic';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,6 +24,7 @@ import { SyncStatus } from '../utils/sync';
 import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteService';
 import { canDeleteExpense } from '../utils/expenseLogic';
 import { useAuthSession } from '../hooks/useAuthSession';
+import { useOutboxSync } from '../hooks/useOutboxSync';
 import { activityFields, canLeaveGroup, shouldTouchActivity } from '../utils/groupActivity';
 import i18n from '../i18n/translations';
 
@@ -83,13 +80,13 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const [myGroups, setMyGroups] = useState<string[]>([]);
     // Sessão anônima isolada em hook (services/AuthSession.ts).
     const { userId, userIdRef } = useAuthSession();
+
     const [isLoading, setIsLoading] = useState(false);
     const isGroupsLoaded = React.useRef(false);
 
     // Groups that still have operations waiting in the outbox. Kept in a ref
     // (besides the queue itself) so subscription callbacks can check it
     // synchronously and avoid overwriting optimistic local changes.
-    const pendingGroups = useRef<Set<string>>(new Set());
 
     // Track active listeners and storageService unsubscribers per groupId
     const groupListeners = React.useRef<Map<string, Set<(group: Group | null) => void>>>(new Map());
@@ -100,7 +97,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // needed. `isOnlineRef` mirrors the connectivity state for callbacks that
     // were registered earlier.
     const [syncStatuses, setSyncStatuses] = useState<Record<string, SyncStatus>>({});
-    const isOnlineRef = useRef(true);
     const groupMetaRef = useRef<Map<string, GroupSnapshotMeta | undefined>>(new Map());
 
     const updateSyncStatus = useCallback((groupId: string, status: SyncStatus) => {
@@ -118,6 +114,35 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         [syncStatuses]
     );
 
+    // Conectividade afeta o status de sync de quem está com listener aberto.
+    const handleConnectivityChange = useCallback((connected: boolean) => {
+        setSyncStatuses(prev => {
+            const next: Record<string, SyncStatus> = {};
+            for (const id of groupUnsubscribers.current.keys()) {
+                next[id] = !connected
+                    ? 'offline'
+                    : groupMetaRef.current.get(id)?.hasPendingWrites
+                        ? 'pending'
+                        : 'synced';
+            }
+            // Preserva status de grupos sem listener (tela em transição).
+            for (const id of Object.keys(prev)) {
+                if (!(id in next)) next[id] = prev[id];
+            }
+            return next;
+        });
+    }, []);
+
+    const {
+        pendingGroups,
+        isOnlineRef,
+        enqueueOperation,
+        ensureMemberIdsMigrated,
+    } = useOutboxSync({
+        storage: storageService,
+        userId,
+        onConnectivityChange: handleConnectivityChange,
+    });
     // Helper to persist myGroups safely
     const persistMyGroups = async (groups: string[]) => {
         try {
@@ -249,155 +274,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (!isGroupsLoaded.current || !userId) return;
         persistMyGroups(myGroups);
     }, [myGroups, userId]);
-
-    // ========== OPERATION QUEUE (OFFLINE OUTBOX) ==========
-    const [processor] = useState(() => new OperationProcessor(storageService));
-
-    const refreshPendingGroups = useCallback(async () => {
-        const operations = await OperationQueue.getAll();
-        pendingGroups.current = new Set(operations.map(operation => operation.groupId));
-    }, []);
-
-    const processQueue = useCallback(async () => {
-        try {
-            await processor.processAll();
-        } catch (error) {
-            logger.error('[Operations] Failed to process queue:', error);
-        } finally {
-            await refreshPendingGroups();
-        }
-    }, [refreshPendingGroups, processor]);
-
-    const enqueueOperation = useCallback(async (operation: NewOperation) => {
-        // Mark as pending synchronously so an in-flight server snapshot cannot
-        // overwrite the optimistic local change before the queue is persisted.
-        pendingGroups.current.add(operation.groupId);
-
-        try {
-            await OperationQueue.enqueue(operation);
-        } catch (error) {
-            logger.error('[Operations] Failed to enqueue operation:', error);
-        }
-
-        void processQueue();
-    }, [processQueue]);
-
-    // Old groups do not have memberIds/activeMemberIds. Only the owner can
-    // backfill them, because the rules cannot verify the membership of a
-    // non-owner without those arrays.
-    const migratedGroups = useRef<Set<string>>(new Set());
-    const ensureMemberIdsMigrated = useCallback((group: Group) => {
-        if (!userId || group.ownerId !== userId) return;
-
-        const derived = deriveMemberIds(group.members);
-        if (
-            sameStringArray(group.memberIds, derived.memberIds) &&
-            sameStringArray(group.activeMemberIds, derived.activeMemberIds)
-        ) {
-            return;
-        }
-
-        if (migratedGroups.current.has(group.id)) return;
-
-        migratedGroups.current.add(group.id);
-        void enqueueOperation({
-            id: `member-ids-${group.id}`,
-            groupId: group.id,
-            type: 'updateGroup',
-            payload: derived
-        });
-    }, [userId, enqueueOperation]);
-
-    useEffect(() => {
-        if (!userId) return;
-
-        let cancelled = false;
-
-        const start = async () => {
-            // Migrate legacy dirty flags into merge operations. A dirty group
-            // had local changes that were never confirmed by the server; the
-            // merge only adds local data and updates group fields.
-            const dirtyGroupIds = await LocalGroupStore.getDirtyGroupIds();
-            for (const groupId of dirtyGroupIds) {
-                if (cancelled) return;
-
-                const hasPending = await OperationQueue.hasPendingForGroup(groupId);
-                if (!hasPending) {
-                    await OperationQueue.enqueue({
-                        id: `merge-${groupId}`,
-                        groupId,
-                        type: 'mergeGroup',
-                        payload: {}
-                    });
-                }
-
-                await LocalGroupStore.clearDirty(groupId);
-            }
-
-            await refreshPendingGroups();
-            await processQueue();
-        };
-
-        start().catch(error => {
-            logger.error('[Operations] Failed to start queue processing:', error);
-        });
-
-        const unsubscribeQueue = OperationQueue.subscribe(() => {
-            // Only refresh the pending set here. Processing is triggered by
-            // enqueue, connectivity changes and foreground transitions, so a
-            // failing operation does not cause a retry storm.
-            void refreshPendingGroups();
-        });
-
-        const unsubscribeNetInfo = NetInfo.addEventListener(state => {
-            const connected = state.isConnected ?? false;
-            isOnlineRef.current = connected;
-
-            // Recompute the status of every group that currently has an open
-            // subscription using the last metadata received from Firestore.
-            setSyncStatuses(prev => {
-                const next: Record<string, SyncStatus> = {};
-                for (const id of groupUnsubscribers.current.keys()) {
-                    next[id] = !connected
-                        ? 'offline'
-                        : groupMetaRef.current.get(id)?.hasPendingWrites
-                            ? 'pending'
-                            : 'synced';
-                }
-                // Keep any status that was set for a group without a listener
-                // (for example, while a screen is transitioning).
-                for (const id of Object.keys(prev)) {
-                    if (!(id in next)) next[id] = prev[id];
-                }
-                return next;
-            });
-
-            if (connected) {
-                void processQueue();
-            }
-        });
-
-        const appStateSubscription = AppState.addEventListener('change', state => {
-            if (state === 'active') {
-                void processQueue();
-            }
-        });
-
-        // Safety net for transient failures: retry periodically. processAll is
-        // a no-op when the queue is empty, and per-operation backoff prevents
-        // hammering a permanently failing write.
-        const retryInterval = setInterval(() => {
-            void processQueue();
-        }, 30_000);
-
-        return () => {
-            cancelled = true;
-            clearInterval(retryInterval);
-            unsubscribeQueue();
-            unsubscribeNetInfo();
-            appStateSubscription.remove();
-        };
-    }, [userId, processQueue, refreshPendingGroups]);
 
     // ========== HELPER: SAVE LOCALLY ==========
     const saveGroupLocally = async (group: Group) => {
