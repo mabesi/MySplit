@@ -167,6 +167,10 @@ export function useMyGroups({ storage, userId, pendingGroups, onGroupRemoved }: 
         void persistMyGroups(myGroups);
     }, [myGroups, userId, persistMyGroups]);
 
+    const removeFromMyGroups = useCallback((groupId: string) => {
+        setMyGroups(prev => (prev.includes(groupId) ? prev.filter(id => id !== groupId) : prev));
+    }, []);
+
     const addToMyGroups = useCallback((groupId: string) => {
         setMyGroups(prev => {
             if (prev.includes(groupId)) return prev;
@@ -179,6 +183,7 @@ export function useMyGroups({ storage, userId, pendingGroups, onGroupRemoved }: 
         setMyGroups,
         refreshMyGroups,
         addToMyGroups,
+        removeFromMyGroups,
         persistMyGroups,
         isGroupsLoaded,
     };

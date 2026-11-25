@@ -3,7 +3,7 @@ import { logger } from '../utils/logger';
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { Alert } from 'react-native';
 import { Group, Expense, Member } from '../types';
-import { GroupSnapshotMeta, StorageService } from '../services/StorageInterface';
+import { StorageService } from '../services/StorageInterface';
 import { FirebaseService } from '../services/FirebaseService';
 import { MockService } from '../services/MockService';
 import { LocalGroupStore } from '../services/LocalGroupStore';
@@ -25,6 +25,7 @@ import { canDeleteExpense } from '../utils/expenseLogic';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { useOutboxSync } from '../hooks/useOutboxSync';
 import { useMyGroups } from '../hooks/useMyGroups';
+import { useGroupSubscriptions } from '../hooks/useGroupSubscriptions';
 import { activityFields, canLeaveGroup, shouldTouchActivity } from '../utils/groupActivity';
 import i18n from '../i18n/translations';
 
@@ -86,51 +87,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // (besides the queue itself) so subscription callbacks can check it
     // synchronously and avoid overwriting optimistic local changes.
 
-    // Track active listeners and storageService unsubscribers per groupId
-    const groupListeners = React.useRef<Map<string, Set<(group: Group | null) => void>>>(new Map());
-    const groupUnsubscribers = React.useRef<Map<string, () => void>>(new Map());
-
-    // Sync status is derived from the snapshot metadata of the subscription
-    // that is already open for each group, so no extra Firestore listeners are
-    // needed. `isOnlineRef` mirrors the connectivity state for callbacks that
-    // were registered earlier.
-    const [syncStatuses, setSyncStatuses] = useState<Record<string, SyncStatus>>({});
-    const groupMetaRef = useRef<Map<string, GroupSnapshotMeta | undefined>>(new Map());
-
-    const updateSyncStatus = useCallback((groupId: string, status: SyncStatus) => {
-        setSyncStatuses(prev => (prev[groupId] === status ? prev : { ...prev, [groupId]: status }));
-    }, []);
-
-    const computeSyncStatus = (meta?: GroupSnapshotMeta): SyncStatus => {
-        if (!isOnlineRef.current) return 'offline';
-        if (meta?.hasPendingWrites) return 'pending';
-        return 'synced';
-    };
-
-    const getSyncStatus = useCallback(
-        (groupId: string): SyncStatus => syncStatuses[groupId] ?? 'synced',
-        [syncStatuses]
-    );
-
-    // Conectividade afeta o status de sync de quem está com listener aberto.
-    const handleConnectivityChange = useCallback((connected: boolean) => {
-        setSyncStatuses(prev => {
-            const next: Record<string, SyncStatus> = {};
-            for (const id of groupUnsubscribers.current.keys()) {
-                next[id] = !connected
-                    ? 'offline'
-                    : groupMetaRef.current.get(id)?.hasPendingWrites
-                        ? 'pending'
-                        : 'synced';
-            }
-            // Preserva status de grupos sem listener (tela em transição).
-            for (const id of Object.keys(prev)) {
-                if (!(id in next)) next[id] = prev[id];
-            }
-            return next;
-        });
-    }, []);
-
     const {
         pendingGroups,
         isOnlineRef,
@@ -139,7 +95,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } = useOutboxSync({
         storage: storageService,
         userId,
-        onConnectivityChange: handleConnectivityChange,
     });
 
     const {
@@ -147,6 +102,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setMyGroups,
         refreshMyGroups,
         addToMyGroups,
+        removeFromMyGroups,
         persistMyGroups,
     } = useMyGroups({
         storage: storageService,
@@ -154,6 +110,18 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pendingGroups,
         onGroupRemoved: (groupId) => setCurrentGroup(prev => (prev?.id === groupId ? null : prev)),
     });
+    const { subscribeToGroup, getSyncStatus } = useGroupSubscriptions({
+        storage: storageService,
+        pendingGroups,
+        isOnlineRef,
+        userIdRef,
+        ensureMemberIdsMigrated,
+        removeFromMyGroups,
+        onGroupSnapshot: (groupId, group) => {
+            setCurrentGroup(prev => (prev?.id === groupId ? group : prev));
+        },
+    });
+
     // ========== HELPER: SAVE LOCALLY ==========
     const saveGroupLocally = async (group: Group) => {
         // The local copy is the optimistic view. The outbox records the
@@ -381,133 +349,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
 
         return { ...result, groupId: invite.groupId, groupName: invite.groupName };
-    };
-
-    // ========== SUBSCRIBE TO GROUP ==========
-    const subscribeToGroup = (groupId: string, onUpdate: (group: Group | null) => void) => {
-        // Register listener
-        if (!groupListeners.current.has(groupId)) {
-            groupListeners.current.set(groupId, new Set());
-        }
-        groupListeners.current.get(groupId)!.add(onUpdate);
-
-        // If not already subscribed to backend storageService for this group, subscribe
-        if (!groupUnsubscribers.current.has(groupId)) {
-            const unsubscribe = storageService.subscribeToGroup(groupId, async (serverGroup, metadata) => {
-                groupMetaRef.current.set(groupId, metadata);
-                updateSyncStatus(groupId, computeSyncStatus(metadata));
-
-                if (!serverGroup) {
-                    logger.debug(`[Subscribe] Group ${groupId} does not exist on server (deleted)`);
-                    const hasPendingChanges =
-                        pendingGroups.current.has(groupId) ||
-                        await OperationQueue.hasPendingForGroup(groupId) ||
-                        await LocalGroupStore.isDirty(groupId);
-
-                    if (hasPendingChanges) {
-                        logger.debug(`[Subscribe] Group ${groupId} has pending operations, keeping local copy`);
-                        return;
-                    }
-
-                    // Remove deleted group locally
-                    await LocalGroupStore.deleteGroup(groupId);
-                    setMyGroups(prev => {
-                        const next = prev.filter(id => id !== groupId);
-                        persistMyGroups(next);
-                        return next;
-                    });
-                    setCurrentGroup(prev => (prev?.id === groupId ? null : prev));
-
-                    // Notify all listeners of deletion
-                    const listeners = groupListeners.current.get(groupId);
-                    if (listeners) {
-                        listeners.forEach(cb => cb(null));
-                    }
-                    return;
-                }
-
-                // Group exists on server
-                ensureMemberIdsMigrated(serverGroup);
-                const hasPendingChanges =
-                    pendingGroups.current.has(groupId) ||
-                    await OperationQueue.hasPendingForGroup(groupId) ||
-                    await LocalGroupStore.isDirty(groupId);
-                const normalizedServer = normalizeGroupMemberIds(serverGroup);
-                const uid = userIdRef.current;
-
-                // A group can be read by anyone who knows its ID, so a removed
-                // member (or a non-member opening the ID directly) must not keep
-                // a local copy. Pending operations (for example an in-flight
-                // join) are preserved.
-                const isMember = normalizedServer.ownerId === uid ||
-                    normalizedServer.memberIds.includes(uid);
-                if (uid && !isMember && !hasPendingChanges) {
-                    logger.debug(`[Subscribe] User is no longer a member of ${groupId}, removing locally`);
-                    await LocalGroupStore.deleteGroup(groupId);
-                    setMyGroups(prev => {
-                        const next = prev.filter(id => id !== groupId);
-                        persistMyGroups(next);
-                        return next;
-                    });
-                    setCurrentGroup(prev => (prev?.id === groupId ? null : prev));
-
-                    const listeners = groupListeners.current.get(groupId);
-                    if (listeners) {
-                        listeners.forEach(cb => cb(null));
-                    }
-                    return;
-                }
-
-                let groupToDispatch = normalizedServer;
-
-                if (hasPendingChanges) {
-                    logger.debug(`[Subscribe] Group ${groupId} has pending operations, keeping local changes`);
-                    const localGroup = await LocalGroupStore.getGroup(groupId);
-                    if (localGroup) {
-                        groupToDispatch = localGroup;
-                    }
-                } else {
-                    logger.debug(`[Subscribe] Updating group ${groupId} from server`);
-                    await LocalGroupStore.saveGroup(groupToDispatch);
-                }
-
-                // Always update currentGroup if this is the active group
-                setCurrentGroup(prev => (prev?.id === groupId ? groupToDispatch : prev));
-
-                // Notify all listeners
-                const listeners = groupListeners.current.get(groupId);
-                if (listeners) {
-                    listeners.forEach(cb => cb(groupToDispatch));
-                }
-            }, () => {
-                updateSyncStatus(groupId, 'offline');
-            });
-
-            groupUnsubscribers.current.set(groupId, unsubscribe);
-        }
-
-        // Return unsubscribe function for this specific listener
-        return () => {
-            const listeners = groupListeners.current.get(groupId);
-            if (listeners) {
-                listeners.delete(onUpdate);
-                if (listeners.size === 0) {
-                    groupListeners.current.delete(groupId);
-                    const backendUnsub = groupUnsubscribers.current.get(groupId);
-                    if (backendUnsub) {
-                        backendUnsub();
-                        groupUnsubscribers.current.delete(groupId);
-                    }
-                    groupMetaRef.current.delete(groupId);
-                    setSyncStatuses(prev => {
-                        if (!(groupId in prev)) return prev;
-                        const next = { ...prev };
-                        delete next[groupId];
-                        return next;
-                    });
-                }
-            }
-        };
     };
 
     // ========== ADD EXPENSE ==========

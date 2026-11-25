@@ -13,8 +13,6 @@ import { logger } from '../utils/logger';
 interface UseOutboxSyncOptions {
     storage: StorageService;
     userId: string;
-    /** Chamado quando a conectividade muda (o provider recalcula o sync). */
-    onConnectivityChange?: (connected: boolean) => void;
 }
 
 /**
@@ -25,17 +23,13 @@ interface UseOutboxSyncOptions {
  * É isso que impede um snapshot do servidor de sobrescrever a mutação otimista
  * enquanto a operação ainda não foi persistida.
  */
-export function useOutboxSync({ storage, userId, onConnectivityChange }: UseOutboxSyncOptions) {
+export function useOutboxSync({ storage, userId }: UseOutboxSyncOptions) {
+    // Compartilhado com myGroups e subscriptions; criado aqui porque o outbox é
+    // o primeiro hook da cadeia (auth → outbox → myGroups → subscriptions).
     const pendingGroups = useRef<Set<string>>(new Set());
     const isOnlineRef = useRef(true);
     const [processor] = useState(() => new OperationProcessor(storage));
     const migratedGroups = useRef<Set<string>>(new Set());
-    // O callback fica numa ref para o efeito de sincronização não re-executar
-    // a cada render do provider (que passa uma função inline).
-    const connectivityCallbackRef = useRef(onConnectivityChange);
-    useEffect(() => {
-        connectivityCallbackRef.current = onConnectivityChange;
-    }, [onConnectivityChange]);
 
     const refreshPendingGroups = useCallback(async () => {
         const operations = await OperationQueue.getAll();
@@ -133,8 +127,6 @@ export function useOutboxSync({ storage, userId, onConnectivityChange }: UseOutb
         const unsubscribeNetInfo = NetInfo.addEventListener(state => {
             const connected = state.isConnected ?? false;
             isOnlineRef.current = connected;
-
-            connectivityCallbackRef.current?.(connected);
 
             if (connected) {
                 void processQueue();
