@@ -995,13 +995,15 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (!shouldTouchActivity(base.lastActivityAt, now)) return;
 
         const fields = activityFields(now);
-        const updated = { ...base, ...fields };
+        // `expiresAt` é um Timestamp e só existe no servidor; localmente guardamos
+        // apenas lastActivityAt, que é o que controla o throttle.
+        const updated = { ...base, lastActivityAt: fields.lastActivityAt };
         commitGroup(updated);
         await saveGroupLocally(updated);
 
         try {
             // Best effort: a failure only means the next open retries.
-            await storageService.updateGroup(groupId, fields);
+            await storageService.refreshGroupActivity(groupId, fields.lastActivityAt, fields.expiresAt);
             logger.debug(`[Activity] Refreshed group ${groupId} activity`);
         } catch (error) {
             logger.debug('[Activity] Could not refresh group activity:', error);

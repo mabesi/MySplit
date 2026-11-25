@@ -353,7 +353,7 @@ Ordem de extração, um passo por commit, cada um com a suíte verde:
 
 | Peça | Implementação |
 |---|---|
-| Campos | `lastActivityAt`, `expiresAt` (`util/groupActivity.ts`) |
+| Campos | `lastActivityAt` (int) e `expiresAt` (**Timestamp**) — `utils/groupActivity.ts` |
 | Gatilho | abrir o grupo grava os campos, no máximo 1x a cada 28 dias |
 | Invariante | regra exige `expiresAt == lastActivityAt + 31536000000` |
 | Exclusão | **TTL policy do Firestore no campo `expiresAt`** |
@@ -362,9 +362,16 @@ Por que 28 dias e não "mês calendário": comparar `YYYY-MM` com o relógio do 
 deixa um device com data adiantada gravar um mês futuro e congelar as atualizações.
 Com janela fixa, o pior caso é uma escrita extra por mês.
 
-> ⚠️ **Ação manual pendente:** criar a política de TTL no console
-> (Firestore → TTL → coleção `groups`, campo `expiresAt`). Sem isso os campos são
-> gravados, mas nada é apagado.
+> ⚠️ **Ação manual pendente:** criar a política de TTL no **console do Google Cloud**
+> (não no Firebase): `console.cloud.google.com/firestore/databases` → selecionar o
+> banco → **Time-to-live** → Create Policy → collection group `groups`, field
+> `expiresAt`.
+>
+> **O campo precisa ser Timestamp.** A documentação do Firestore exige um valor
+> `Date and time`; com epoch em número a política é criada e **nunca apaga nada**.
+> Por isso `refreshGroupActivity` grava `Timestamp.fromMillis(...)` (commit
+> posterior à primeira versão). Documentos que já tinham `expiresAt` inteiro só
+> migram no próximo toque (até 28 dias) — o TTL os ignora até lá.
 
 **Saída do grupo.** Membro pode sair com saldo zero; o histórico permanece.
 

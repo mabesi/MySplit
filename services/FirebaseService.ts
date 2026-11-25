@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger';
 import {
+    Timestamp,
     doc,
     getDoc,
     getDocs,
@@ -323,6 +324,15 @@ export class FirebaseService implements StorageService {
                     : derived.activeMemberIds,
                 updatedAt: Date.now()
             });
+        });
+    }
+
+    async refreshGroupActivity(groupId: string, lastActivityAt: number, expiresAtMillis: number): Promise<void> {
+        // expiresAt MUST be a Firestore Timestamp: the TTL policy only acts on
+        // Date and time fields, so an epoch number would silently never expire.
+        await updateDoc(doc(db, 'groups', groupId), {
+            lastActivityAt,
+            expiresAt: Timestamp.fromMillis(expiresAtMillis)
         });
     }
 

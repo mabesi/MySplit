@@ -18,7 +18,7 @@ const {
     assertFails,
     assertSucceeds,
 } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, updateDoc } = require('firebase/firestore');
+const { doc, setDoc, updateDoc, Timestamp } = require('firebase/firestore');
 
 
 /*
@@ -566,7 +566,7 @@ test('membro renova a atividade com expiresAt coerente', async () => {
     await assertSucceeds(
         updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
             lastActivityAt,
-            expiresAt: lastActivityAt + 31536000000,
+            expiresAt: Timestamp.fromMillis(lastActivityAt + 31536000000),
             updatedAt: CREATED_AT + 1,
         })
     );
@@ -581,7 +581,7 @@ test('expiresAt incoerente com lastActivityAt é recusado', async () => {
     await assertFails(
         updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
             lastActivityAt: CREATED_AT + 1000,
-            expiresAt: CREATED_AT + 1,
+            expiresAt: Timestamp.fromMillis(CREATED_AT + 1),
             updatedAt: CREATED_AT + 1,
         })
     );

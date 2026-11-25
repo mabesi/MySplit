@@ -58,6 +58,8 @@ export interface StorageService {
      * Updates the status of a member in the group.
      */
     updateMemberStatus(groupId: string, memberId: string, status: 'active' | 'pending'): Promise<void>;
+    /** Renova lastActivityAt e expiresAt (Timestamp) do grupo. */
+    refreshGroupActivity(groupId: string, lastActivityAt: number, expiresAtMillis: number): Promise<void>;
     /** Marca o membro como 'left', preservando o histórico dele. */
     leaveGroup(groupId: string, memberId: string): Promise<void>;
 

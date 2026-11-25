@@ -306,9 +306,19 @@ service cloud.firestore {
           appendsSelf(oldData, next)
         ) &&
         // Invariante do TTL: expiresAt é sempre lastActivityAt + 12 meses.
+        // O campo precisa ser Timestamp (o TTL só apaga campos Date and time);
+        // aceitamos inteiro apenas para documentos legados já gravados.
         (
           !('lastActivityAt' in next) ||
-          next.expiresAt == next.lastActivityAt + 31536000000
+          (
+            next.lastActivityAt is int &&
+            (
+              (next.expiresAt is timestamp &&
+                next.expiresAt.toMillis() == next.lastActivityAt + 31536000000) ||
+              (next.expiresAt is int &&
+                next.expiresAt == next.lastActivityAt + 31536000000)
+            )
+          )
         );
     }
 

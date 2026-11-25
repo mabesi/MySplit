@@ -57,10 +57,9 @@ export interface Group {
     // cheaply (rules cannot iterate over an array of member objects).
     memberIds: string[];
     activeMemberIds: string[];
-    // Retenção por inatividade: lastActivityAt é renovado no máximo 1x/mês e
-    // expiresAt é apagado pelo TTL policy do Firestore.
+    // Retenção por inatividade. `lastActivityAt` é renovado no máximo 1x/mês;
+    // `expiresAt` (Timestamp) vive só no servidor e é consumido pelo TTL.
     lastActivityAt?: number;
-    expiresAt?: number;
 }
 
 export type GroupUpdate = Partial<Omit<Group, 'id' | 'createdAt' | 'version'>>;
