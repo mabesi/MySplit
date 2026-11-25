@@ -302,6 +302,23 @@ adb shell am start -a android.intent.action.VIEW \
 
 ## Etapa 4 — Padrões e dívida técnica `[SEM MUDANÇA VISÍVEL — REFACTOR]`
 
+### 4.0 Progresso da extração
+
+| # | Módulo | Status |
+|---|---|---|
+| 1 | `services/Outbox.ts` + `hooks/useOutboxSync.ts` | ⏳ próximo |
+| 2 | `hooks/useAuthSession.ts` + `services/AuthSession.ts` | ✅ feito (6 testes) |
+| 3 | `hooks/useMyGroups.ts` | ⏳ |
+| 4 | `hooks/useGroupSubscriptions.ts` | ⏳ |
+| 5 | `hooks/useGroupMutations.ts` | ⏳ |
+| 6 | `context/GroupContext.tsx` (composição) | ⏳ |
+
+**Feito no passo 2:** a sessão anônima saiu do provider para
+`services/AuthSession.ts` (adaptador injetável) + `hooks/useAuthSession.ts`.
+O comportamento é o mesmo (restaura uid do storage, assina o Auth, entra
+anonimamente, persiste o uid) e agora tem 6 testes com um adaptador fake.
+Verificado no device: home carrega os 4 grupos normalmente.
+
 ### 4.1 Extração do `GroupContext` (1050 → ~90-120 linhas)
 
 Ordem de extração, um passo por commit, cada um com a suíte verde:
@@ -608,7 +625,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3f | 🟡 código pronto, exclusão bloqueada | 2026-11-25 | Campos + auto-saída + regra implementados; **TTL exige Blaze** e o billing está com erro na conta de pagamento |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
-| 4 | ⏳ aguardando | — | |
+| 4 | 🟡 em andamento | 2026-11-25 | 1/6 extrações concluídas (auth); próximo: outbox |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |

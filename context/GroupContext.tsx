@@ -27,10 +27,8 @@ import { getDeviceCurrency } from '../utils/deviceCurrency';
 import { SyncStatus } from '../utils/sync';
 import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteService';
 import { canDeleteExpense } from '../utils/expenseLogic';
+import { useAuthSession } from '../hooks/useAuthSession';
 import { activityFields, canLeaveGroup, shouldTouchActivity } from '../utils/groupActivity';
-// @ts-ignore
-import { auth as firebaseAuth } from '../firebaseConfig';
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import i18n from '../i18n/translations';
 
 const USE_MOCK = false;
@@ -83,11 +81,8 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setCurrentGroup(updated);
     }, []);
     const [myGroups, setMyGroups] = useState<string[]>([]);
-    const [userId, setUserId] = useState<string>('');
-    const userIdRef = useRef(userId);
-    useEffect(() => {
-        userIdRef.current = userId;
-    }, [userId]);
+    // Sessão anônima isolada em hook (services/AuthSession.ts).
+    const { userId, userIdRef } = useAuthSession();
     const [isLoading, setIsLoading] = useState(false);
     const isGroupsLoaded = React.useRef(false);
 
@@ -131,57 +126,6 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             logger.error('[Groups] Failed to persist myGroups:', e);
         }
     };
-
-    // ========== AUTH SETUP ==========
-    useEffect(() => {
-        const loadStoredUser = async () => {
-            try {
-                const storedUid = await AsyncStorage.getItem('uid');
-                if (storedUid) {
-                    logger.debug('[Auth] Restored user ID from storage:', storedUid);
-                    setUserId(storedUid);
-                }
-            } catch (e) {
-                logger.error('[Auth] Failed to load stored user ID:', e);
-            }
-        };
-        loadStoredUser();
-    }, []);
-
-    useEffect(() => {
-        let unsubscribe: () => void;
-
-        const initAuth = async () => {
-            // @ts-ignore
-            unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
-                if (user) {
-                    logger.debug('[Auth] User connected:', user.uid);
-                    setUserId(user.uid);
-                    await AsyncStorage.setItem('uid', user.uid);
-                } else {
-                    logger.debug('[Auth] No user, attempting anonymous sign in');
-                    const storedUid = await AsyncStorage.getItem('uid');
-                    if (storedUid) {
-                        setUserId(storedUid);
-                    }
-
-                    try {
-                        // @ts-ignore
-                        const cred = await signInAnonymously(firebaseAuth);
-                        setUserId(cred.user.uid);
-                        await AsyncStorage.setItem('uid', cred.user.uid);
-                    } catch (error) {
-                        logger.error('[Auth] Anonymous sign in failed (likely offline):', error);
-                    }
-                }
-            });
-        };
-
-        initAuth();
-        return () => {
-            if (unsubscribe) unsubscribe();
-        };
-    }, []);
 
     // ========== MY GROUPS MANAGEMENT ==========
     const refreshMyGroups = async (groupsToCheck?: string[]) => {
