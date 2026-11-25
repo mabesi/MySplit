@@ -308,7 +308,7 @@ adb shell am start -a android.intent.action.VIEW \
 |---|---|---|
 | 1 | `services/Outbox.ts` + `hooks/useOutboxSync.ts` | ✅ feito (4 testes) |
 | 2 | `hooks/useAuthSession.ts` + `services/AuthSession.ts` | ✅ feito (6 testes) |
-| 3 | `hooks/useMyGroups.ts` | ⏳ |
+| 3 | `hooks/useMyGroups.ts` | ✅ feito (8 testes) |
 | 4 | `hooks/useGroupSubscriptions.ts` | ⏳ |
 | 5 | `hooks/useGroupMutations.ts` | ⏳ |
 | 6 | `context/GroupContext.tsx` (composição) | ⏳ |
@@ -625,7 +625,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3f | 🟡 código pronto, exclusão bloqueada | 2026-11-25 | Campos + auto-saída + regra implementados; **TTL exige Blaze** e o billing está com erro na conta de pagamento |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
-| 4 | 🟡 em andamento | 2026-11-25 | 2/6 extrações concluídas (auth, outbox); próximo: myGroups |
+| 4 | 🟡 em andamento | 2026-11-25 | 3/6 extrações concluídas (auth, outbox, myGroups); próximo: subscriptions |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |

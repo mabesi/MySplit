@@ -16,7 +16,6 @@ import {
     prepareMemberApproval,
     withMemberIds
 } from '../utils/memberLogic';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isValidDateInput, toDateInputValue } from '../utils/date';
 import { fromMinorUnits, normalizeCurrency, toMinorUnits } from '../utils/currency';
 import { getDeviceCurrency } from '../utils/deviceCurrency';
@@ -25,6 +24,7 @@ import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteServ
 import { canDeleteExpense } from '../utils/expenseLogic';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { useOutboxSync } from '../hooks/useOutboxSync';
+import { useMyGroups } from '../hooks/useMyGroups';
 import { activityFields, canLeaveGroup, shouldTouchActivity } from '../utils/groupActivity';
 import i18n from '../i18n/translations';
 
@@ -77,12 +77,10 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentGroupRef.current = updated;
         setCurrentGroup(updated);
     }, []);
-    const [myGroups, setMyGroups] = useState<string[]>([]);
     // Sessão anônima isolada em hook (services/AuthSession.ts).
     const { userId, userIdRef } = useAuthSession();
 
     const [isLoading, setIsLoading] = useState(false);
-    const isGroupsLoaded = React.useRef(false);
 
     // Groups that still have operations waiting in the outbox. Kept in a ref
     // (besides the queue itself) so subscription callbacks can check it
@@ -143,153 +141,24 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         userId,
         onConnectivityChange: handleConnectivityChange,
     });
-    // Helper to persist myGroups safely
-    const persistMyGroups = async (groups: string[]) => {
-        try {
-            await AsyncStorage.setItem('myGroups', JSON.stringify(groups));
-        } catch (e) {
-            logger.error('[Groups] Failed to persist myGroups:', e);
-        }
-    };
 
-    // ========== MY GROUPS MANAGEMENT ==========
-    const refreshMyGroups = async (groupsToCheck?: string[]) => {
-        try {
-            const json = await AsyncStorage.getItem('myGroups');
-            const savedGroups: string[] = json ? JSON.parse(json) : [];
-            const localGroups = await LocalGroupStore.getAllGroups();
-            const localGroupIds = Object.keys(localGroups);
-
-            // Recover groups that exist on the server but are missing from the
-            // local list (new device, cleared storage, previous sync bug).
-            let discoveredGroupIds: string[] = [];
-            try {
-                const discovered = await storageService.getGroupsForUser(userId);
-                discoveredGroupIds = discovered.map(group => group.id);
-                for (const group of discovered) {
-                    await LocalGroupStore.saveGroup(normalizeGroupMemberIds(group));
-                }
-            } catch (error) {
-                logger.warn('[Sync] Could not discover groups from server:', error);
-            }
-
-            const sourceGroups = Array.from(new Set([
-                ...(groupsToCheck || [...savedGroups, ...localGroupIds, ...myGroups]),
-                ...discoveredGroupIds
-            ]));
-
-            if (sourceGroups.length === 0) {
-                // A group may have been created while the list was being read.
-                const localAfter = Object.keys(await LocalGroupStore.getAllGroups());
-                setMyGroups(localAfter);
-                await persistMyGroups(localAfter);
-                return;
-            }
-
-            logger.debug('[Sync] Validating myGroups against server...', sourceGroups);
-            const validGroupIds: string[] = [];
-
-            for (const gId of sourceGroups) {
-                const hasPendingOperations =
-                    pendingGroups.current.has(gId) ||
-                    await OperationQueue.hasPendingForGroup(gId) ||
-                    await LocalGroupStore.isDirty(gId);
-
-                if (hasPendingOperations) {
-                    // Group has pending local operations, retain it
-                    validGroupIds.push(gId);
-                    continue;
-                }
-
-                try {
-                    const serverGroup = await storageService.getGroup(gId);
-                    if (serverGroup) {
-                        const normalized = normalizeGroupMemberIds(serverGroup);
-                        const isMember = normalized.ownerId === userId ||
-                            normalized.memberIds.includes(userId);
-
-                        if (userId && !isMember) {
-                            logger.debug(`[Sync] User is no longer a member of ${gId}, removing locally.`);
-                            await LocalGroupStore.deleteGroup(gId);
-                            setCurrentGroup(prev => (prev?.id === gId ? null : prev));
-                            continue;
-                        }
-
-                        validGroupIds.push(gId);
-                        await LocalGroupStore.saveGroup(normalized);
-                    } else {
-                        // The group was deleted on the server!
-                        logger.debug(`[Sync] Group ${gId} deleted on server, removing locally.`);
-                        await LocalGroupStore.deleteGroup(gId);
-                        setCurrentGroup(prev => (prev?.id === gId ? null : prev));
-                    }
-                } catch (err) {
-                    logger.debug(`[Sync] Could not verify group ${gId} (offline?), keeping local copy:`, err);
-                    validGroupIds.push(gId);
-                }
-            }
-
-            // Include groups created while the validation was running. They are
-            // already in the local store even if they were not in `sourceGroups`.
-            const localAfter = Object.keys(await LocalGroupStore.getAllGroups());
-            const uniqueValid = Array.from(new Set([...validGroupIds, ...localAfter]));
-            setMyGroups(uniqueValid);
-            await persistMyGroups(uniqueValid);
-        } catch (error) {
-            logger.error('[Sync] Error refreshing myGroups:', error);
-        }
-    };
-
-    useEffect(() => {
-        if (!userId) return;
-
-        const loadGroups = async () => {
-            try {
-                const json = await AsyncStorage.getItem('myGroups');
-                const savedGroups: string[] = json ? JSON.parse(json) : [];
-
-                // Check LocalGroupStore to avoid losing locally saved or joined groups
-                const localGroups = await LocalGroupStore.getAllGroups();
-                const localGroupIds = Object.keys(localGroups);
-                const mergedGroupIds = Array.from(new Set([...savedGroups, ...localGroupIds]));
-
-                setMyGroups(mergedGroupIds);
-                isGroupsLoaded.current = true;
-                await persistMyGroups(mergedGroupIds);
-
-                // Reconcile and validate myGroups against server
-                refreshMyGroups(mergedGroupIds);
-            } catch (error) {
-                logger.error('[Groups] Failed to load myGroups:', error);
-            }
-        };
-
-        loadGroups();
-        // refreshMyGroups is not memoized and re-running this effect whenever it
-        // changes would re-trigger the load/validation loop.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId]);
-
-    useEffect(() => {
-        if (!isGroupsLoaded.current || !userId) return;
-        persistMyGroups(myGroups);
-    }, [myGroups, userId]);
-
+    const {
+        myGroups,
+        setMyGroups,
+        refreshMyGroups,
+        addToMyGroups,
+        persistMyGroups,
+    } = useMyGroups({
+        storage: storageService,
+        userId,
+        pendingGroups,
+        onGroupRemoved: (groupId) => setCurrentGroup(prev => (prev?.id === groupId ? null : prev)),
+    });
     // ========== HELPER: SAVE LOCALLY ==========
     const saveGroupLocally = async (group: Group) => {
         // The local copy is the optimistic view. The outbox records the
         // operation that still has to reach the server.
         await LocalGroupStore.saveGroup(group);
-    };
-
-    // ========== HELPER: ADD TO MY GROUPS ==========
-    const addToMyGroups = (groupId: string) => {
-        setMyGroups(prev => {
-            if (prev.includes(groupId)) return prev;
-            const updated = [...prev, groupId];
-            persistMyGroups(updated);
-            return updated;
-        });
     };
 
     // ========== CREATE GROUP ==========

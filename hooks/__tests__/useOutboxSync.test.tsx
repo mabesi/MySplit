@@ -1,3 +1,4 @@
+import React from 'react';
 import { render, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -21,7 +22,13 @@ type Api = ReturnType<typeof useOutboxSync>;
 let api: Api | null = null;
 
 function Probe() {
-    api = useOutboxSync({ storage: fakeStorage, userId: 'user-1' });
+    const current = useOutboxSync({ storage: fakeStorage, userId: 'user-1' });
+
+    // Atribuir em efeito: mutar variável externa no render é impuro.
+    React.useEffect(() => {
+        api = current;
+    }, [current]);
+
     return null;
 }
 
