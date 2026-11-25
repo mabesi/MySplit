@@ -58,6 +58,8 @@ export interface StorageService {
      * Updates the status of a member in the group.
      */
     updateMemberStatus(groupId: string, memberId: string, status: 'active' | 'pending'): Promise<void>;
+    /** Marca o membro como 'left', preservando o histórico dele. */
+    leaveGroup(groupId: string, memberId: string): Promise<void>;
 
     /**
      * Merges two members, transferring expenses and removing the old member.

@@ -27,6 +27,7 @@ import { getDeviceCurrency } from '../utils/deviceCurrency';
 import { SyncStatus } from '../utils/sync';
 import { consumeInvite, getInvite, isInviteUsable } from '../services/InviteService';
 import { canDeleteExpense } from '../utils/expenseLogic';
+import { activityFields, canLeaveGroup, shouldTouchActivity } from '../utils/groupActivity';
 // @ts-ignore
 import { auth as firebaseAuth } from '../firebaseConfig';
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
@@ -51,6 +52,10 @@ interface GroupContextType {
     addMember: (name: string) => Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'error' }>;
     removeMember: (memberId: string) => Promise<void>;
     deleteExpense: (expenseId: string) => Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' }>;
+    /** Renova lastActivityAt/expiresAt no máximo 1x por janela de 28 dias. */
+    touchGroup: (groupId: string) => Promise<void>;
+    /** Sai do grupo com saldo zero, preservando o histórico. */
+    leaveGroup: () => Promise<{ success: boolean; status?: 'owner' | 'balance' | 'not_member' }>;
     deleteGroup: () => Promise<void>;
     updateGroupImage: (url: string) => Promise<void>;
     updateGroupCurrency: (currency: string) => Promise<void>;
@@ -979,6 +984,64 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return { success: true };
     };
 
+    // ========== GROUP ACTIVITY (TTL) ==========
+    const touchGroup = useCallback(async (groupId: string) => {
+        // Child effects run before the provider effect that mirrors state into
+        // the ref, so fall back to the state captured by this render.
+        const base = currentGroupRef.current ?? currentGroup;
+        if (!base || base.id !== groupId || !userId) return;
+
+        const now = Date.now();
+        if (!shouldTouchActivity(base.lastActivityAt, now)) return;
+
+        const fields = activityFields(now);
+        const updated = { ...base, ...fields };
+        commitGroup(updated);
+        await saveGroupLocally(updated);
+
+        try {
+            // Best effort: a failure only means the next open retries.
+            await storageService.updateGroup(groupId, fields);
+            logger.debug(`[Activity] Refreshed group ${groupId} activity`);
+        } catch (error) {
+            logger.debug('[Activity] Could not refresh group activity:', error);
+        }
+    }, [userId, commitGroup, currentGroup]);
+
+    // ========== LEAVE GROUP ==========
+    const leaveGroup = async () => {
+        const base = currentGroupRef.current ?? currentGroup;
+        if (!base || !userId) return { success: false, status: 'not_member' as const };
+
+        const decision = canLeaveGroup(base, userId);
+        if (!decision.allowed) return { success: false, status: decision.reason };
+
+        const members = base.members.map(member =>
+            member.id === userId ? { ...member, status: 'left' as const } : member
+        );
+        const updated = withMemberIds({ ...base, members, updatedAt: Date.now() });
+
+        pendingGroups.current.add(base.id);
+        await saveGroupLocally(updated);
+        commitGroup(updated);
+
+        await enqueueOperation({
+            id: makeOperationId('member-leave'),
+            groupId: base.id,
+            type: 'leaveGroup',
+            payload: { memberId: userId }
+        });
+
+        setMyGroups(prev => {
+            const next = prev.filter(id => id !== base.id);
+            persistMyGroups(next);
+            return next;
+        });
+        setCurrentGroup(null);
+
+        return { success: true };
+    };
+
     // ========== DELETE GROUP ==========
     const deleteGroup = async () => {
         if (!currentGroup) return;
@@ -1116,6 +1179,8 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             addMember,
             removeMember,
             deleteExpense,
+            touchGroup,
+            leaveGroup,
             deleteGroup,
             updateGroupImage,
             updateGroupCurrency,

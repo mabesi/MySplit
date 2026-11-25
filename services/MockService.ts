@@ -240,6 +240,22 @@ export class MockService implements StorageService {
         this.notifySubscribers(groupId);
     }
 
+    async leaveGroup(groupId: string, memberId: string): Promise<void> {
+        const group = this.groups.get(groupId);
+        if (!group) throw new Error("Group not found");
+
+        const updated = withMemberIds({
+            ...group,
+            members: group.members.map(m =>
+                m.id === memberId ? { ...m, status: 'left' as const } : m
+            ),
+            updatedAt: Date.now()
+        });
+        applyGroupUpdate(group, updated);
+        this.groups.set(groupId, group);
+        this.notifySubscribers(groupId);
+    }
+
     async updateMemberStatus(groupId: string, memberId: string, status: 'active' | 'pending'): Promise<void> {
         const group = this.groups.get(groupId);
         if (!group) throw new Error("Group not found");

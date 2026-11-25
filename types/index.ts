@@ -3,7 +3,7 @@ export interface Member {
     name: string;
     email?: string;
     avatarUrl?: string;
-    status?: 'active' | 'pending';
+    status?: 'active' | 'pending' | 'left';
     // Manual members created by the group owner. A real account can assume one
     // same-name virtual member when the owner approves the join request.
     virtual?: boolean;
@@ -57,6 +57,10 @@ export interface Group {
     // cheaply (rules cannot iterate over an array of member objects).
     memberIds: string[];
     activeMemberIds: string[];
+    // Retenção por inatividade: lastActivityAt é renovado no máximo 1x/mês e
+    // expiresAt é apagado pelo TTL policy do Firestore.
+    lastActivityAt?: number;
+    expiresAt?: number;
 }
 
 export type GroupUpdate = Partial<Omit<Group, 'id' | 'createdAt' | 'version'>>;

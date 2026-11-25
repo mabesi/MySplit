@@ -326,6 +326,28 @@ export class FirebaseService implements StorageService {
         });
     }
 
+    async leaveGroup(groupId: string, memberId: string): Promise<void> {
+        const groupRef = doc(db, 'groups', groupId);
+
+        await runTransaction(db, async (transaction) => {
+            const groupDoc = await transaction.get(groupRef);
+            if (!groupDoc.exists()) throw new Error('Group not found');
+
+            const group = groupDoc.data() as Group;
+            const members = group.members.map(member =>
+                member.id === memberId ? { ...member, status: 'left' as const } : member
+            );
+            const updated = withMemberIds({ ...group, members, updatedAt: Date.now() });
+
+            transaction.update(groupRef, {
+                members: updated.members,
+                memberIds: updated.memberIds,
+                activeMemberIds: updated.activeMemberIds,
+                updatedAt: updated.updatedAt
+            });
+        });
+    }
+
     async deleteGroup(groupId: string): Promise<void> {
         const groupRef = doc(db, 'groups', groupId);
         await deleteDoc(groupRef);

@@ -98,8 +98,10 @@ export default function MembersScreen() {
         );
     };
 
-    const activeMembers = currentGroup.members.filter(m => m.status !== 'pending');
+    // 'left' members keep their history but leave the active list.
+    const activeMembers = currentGroup.members.filter(m => (m.status ?? 'active') === 'active');
     const pendingMembers = currentGroup.members.filter(m => m.status === 'pending');
+    const leftMembers = currentGroup.members.filter(m => m.status === 'left');
     const isOwner = currentGroup.ownerId === userId;
     const isActiveMember = Array.isArray(currentGroup.activeMemberIds)
         ? currentGroup.activeMemberIds.includes(userId)
@@ -191,6 +193,29 @@ export default function MembersScreen() {
                         ))}
                     </View>
                 </View>
+
+                {leftMembers.length > 0 && (
+                    <View style={styles.section}>
+                        <Text style={styles.sectionTitle}>
+                            {i18n.t('leftMembers')} ({leftMembers.length})
+                        </Text>
+                        <View style={styles.listContainer}>
+                            {leftMembers.map(m => (
+                                <View key={m.id} style={styles.memberItem}>
+                                    <View style={styles.memberInfo}>
+                                        <View style={[styles.avatar, { backgroundColor: '#475569' }]}>
+                                            <Text style={styles.avatarText}>{m.name.charAt(0).toUpperCase()}</Text>
+                                        </View>
+                                        <View>
+                                            <Text style={[styles.memberName, { color: '#94A3B8' }]}>{m.name}</Text>
+                                            <Text style={styles.roleText}>{i18n.t('leftStatus')}</Text>
+                                        </View>
+                                    </View>
+                                </View>
+                            ))}
+                        </View>
+                    </View>
+                )}
             </View>
 
             {isActiveMember && (

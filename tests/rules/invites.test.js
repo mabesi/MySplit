@@ -462,3 +462,127 @@ test('dono pode excluir acerto', async () => {
         })
     );
 });
+
+/** Grupo com o convidado já ativo (para testar saída e atividade). */
+function groupWithActiveGuest(overrides = {}) {
+    return groupDoc({
+        members: [
+            { id: OWNER, name: 'Dono', status: 'active' },
+            { id: GUEST, name: 'Convidado', status: 'active' },
+        ],
+        memberIds: [OWNER, GUEST],
+        activeMemberIds: [OWNER, GUEST],
+        ...overrides,
+    });
+}
+
+test('membro ativo pode sair do grupo (status left)', async () => {
+    const group = groupWithActiveGuest();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertSucceeds(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            members: [
+                { id: OWNER, name: 'Dono', status: 'active' },
+                { id: GUEST, name: 'Convidado', status: 'left' },
+            ],
+            activeMemberIds: [OWNER],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('não pode sair mudando o próprio nome', async () => {
+    const group = groupWithActiveGuest();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            members: [
+                { id: OWNER, name: 'Dono', status: 'active' },
+                { id: GUEST, name: 'Outro nome', status: 'left' },
+            ],
+            activeMemberIds: [OWNER],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('não pode marcar outro membro como left', async () => {
+    const group = groupWithActiveGuest();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            members: [
+                { id: OWNER, name: 'Dono', status: 'left' },
+                { id: GUEST, name: 'Convidado', status: 'left' },
+            ],
+            activeMemberIds: [GUEST],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('quem saiu não escreve mais no grupo', async () => {
+    const group = groupWithActiveGuest({
+        members: [
+            { id: OWNER, name: 'Dono', status: 'active' },
+            { id: GUEST, name: 'Convidado', status: 'left' },
+        ],
+        activeMemberIds: [OWNER],
+    });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            ...group,
+            expenses: [
+                {
+                    id: 'e1', title: 'Depois de sair', amount: 100, paidBy: GUEST,
+                    splitAmong: [GUEST], date: CREATED_AT, createdBy: GUEST, createdAt: CREATED_AT,
+                },
+            ],
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('membro renova a atividade com expiresAt coerente', async () => {
+    const group = groupWithActiveGuest();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    const lastActivityAt = CREATED_AT + 1000;
+    await assertSucceeds(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            lastActivityAt,
+            expiresAt: lastActivityAt + 31536000000,
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});
+
+test('expiresAt incoerente com lastActivityAt é recusado', async () => {
+    const group = groupWithActiveGuest();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            lastActivityAt: CREATED_AT + 1000,
+            expiresAt: CREATED_AT + 1,
+            updatedAt: CREATED_AT + 1,
+        })
+    );
+});

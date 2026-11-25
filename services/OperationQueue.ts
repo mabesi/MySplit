@@ -18,6 +18,7 @@ export type OperationType =
     | 'addMember'
     | 'removeMember'
     | 'updateMemberStatus'
+    | 'leaveGroup'
     | 'addExpense'
     | 'deleteExpense'
     | 'updateGroup'

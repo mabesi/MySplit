@@ -52,7 +52,7 @@ async function buildThumbnail(uri: string, fallbackBase64?: string | null): Prom
 
 export default function SettingsScreen() {
     const router = useRouter();
-    const { currentGroup, updateGroupImage, updateGroupCurrency, deleteGroup, userId } = useGroup();
+    const { currentGroup, updateGroupImage, updateGroupCurrency, deleteGroup, leaveGroup, userId } = useGroup();
     const [imageUrl, setImageUrl] = useState('');
     const [showCurrencyPicker, setShowCurrencyPicker] = useState(false);
     const [savingImage, setSavingImage] = useState(false);
@@ -535,6 +535,46 @@ export default function SettingsScreen() {
                         )}
                     </View>
                 </View>
+                )}
+
+                {/* Leave group (non-owners) */}
+                {!isOwner && (
+                    <View style={styles.section}>
+                        <View style={styles.card}>
+                            <TouchableOpacity
+                                style={styles.menuItem}
+                                onPress={() => {
+                                    Alert.alert(
+                                        i18n.t('leaveGroup'),
+                                        i18n.t('leaveGroupConfirm'),
+                                        [
+                                            { text: i18n.t('cancel'), style: 'cancel' },
+                                            {
+                                                text: i18n.t('leaveGroup'),
+                                                style: 'destructive',
+                                                onPress: async () => {
+                                                    const result = await leaveGroup();
+                                                    if (!result.success) {
+                                                        Alert.alert(i18n.t('error'), i18n.t('leaveBlockedBalance'));
+                                                        return;
+                                                    }
+                                                    router.replace('/');
+                                                }
+                                            }
+                                        ]
+                                    );
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={i18n.t('leaveGroup')}
+                            >
+                                <View style={styles.menuIcon}>
+                                    <Ionicons name="exit-outline" size={20} color="#F59E0B" />
+                                </View>
+                                <Text style={[styles.menuText, { color: '#F59E0B' }]}>{i18n.t('leaveGroup')}</Text>
+                                <Ionicons name="chevron-forward" size={20} color="#64748B" />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
                 )}
 
                 {/* Danger Zone */}

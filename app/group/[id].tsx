@@ -35,7 +35,7 @@ function expenseDisplayDate(expense: any): string {
 export default function GroupDetails() {
     const { id, autoAddMemberName } = useLocalSearchParams<{ id: string; autoAddMemberName?: string }>();
     const router = useRouter();
-    const { currentGroup, joinGroup, subscribeToGroup, addExpense, addMember, deleteExpense, userId } = useGroup();
+    const { currentGroup, joinGroup, subscribeToGroup, addExpense, addMember, deleteExpense, touchGroup, userId } = useGroup();
     const [activeTab, setActiveTab] = useState<'expenses' | 'balances'>('expenses');
     const [showAddMember, setShowAddMember] = useState(false);
     const [showAddExpense, setShowAddExpense] = useState(false);
@@ -69,6 +69,16 @@ export default function GroupDetails() {
 
     const currency = currentGroup ? normalizeCurrency(currentGroup.currency) : 'BRL';
     const hasCurrency = !!currentGroup?.currency;
+
+    // Renova o TTL de inatividade no máximo uma vez por janela de 28 dias.
+    // Depende do id carregado: no primeiro render o grupo ainda não está no
+    // contexto e o helper sairia cedo sem gravar nada.
+    const loadedGroupId = currentGroup?.id;
+    useEffect(() => {
+        if (id && loadedGroupId === id) touchGroup(id);
+        // The helper is recreated by the provider on every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, loadedGroupId]);
 
     useEffect(() => {
         if (!id) return;
@@ -227,7 +237,7 @@ export default function GroupDetails() {
                 return;
             }
 
-            const activeMembers = currentGroup.members.filter(m => m.status !== 'pending');
+            const activeMembers = currentGroup.members.filter(m => (m.status ?? 'active') === 'active');
             const activeMemberIds = new Set(activeMembers.map(m => m.id));
             const validSplitAmong = splitAmong.filter(id => activeMemberIds.has(id));
 
@@ -731,7 +741,7 @@ export default function GroupDetails() {
 
                         <Text style={styles.label}>{i18n.t('paidBy')}</Text>
                         <View style={styles.chips}>
-                            {currentGroup.members.filter(m => m.status !== 'pending').map(m => (
+                            {currentGroup.members.filter(m => (m.status ?? 'active') === 'active').map(m => (
                                 <TouchableOpacity
                                     key={m.id}
                                     style={[styles.chip, paidBy === m.id && styles.activeChip]}
@@ -748,7 +758,7 @@ export default function GroupDetails() {
 
                         <Text style={styles.label}>{i18n.t('splitAmong')}</Text>
                         <View style={styles.chips}>
-                            {currentGroup.members.filter(m => m.status !== 'pending').map(m => (
+                            {currentGroup.members.filter(m => (m.status ?? 'active') === 'active').map(m => (
                                 <TouchableOpacity
                                     key={m.id}
                                     style={[styles.chip, splitAmong.includes(m.id) && styles.activeChip]}

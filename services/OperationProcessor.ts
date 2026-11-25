@@ -157,6 +157,14 @@ export class OperationProcessor {
                 }
                 return;
 
+            case 'leaveGroup':
+                try {
+                    await this.storage.leaveGroup(operation.groupId, operation.payload.memberId);
+                } catch (error) {
+                    if (!isNotFound(error)) throw error;
+                }
+                return;
+
             case 'deleteGroup':
                 try {
                     await this.storage.deleteGroup(operation.groupId);

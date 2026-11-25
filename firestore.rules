@@ -241,10 +241,41 @@ service cloud.firestore {
         removed[0].get('settlement', false) == false;
     }
 
+    /**
+     * Auto-saída: o membro muda apenas o próprio status de 'active' para
+     * 'left'. Nada mais pode mudar — nome, despesas e memberIds ficam iguais,
+     * e activeMemberIds perde exatamente o próprio uid.
+     */
+    function memberSelfLeave(oldData, next) {
+      let removed = oldData.members.removeAll(next.members);
+      let added = next.members.removeAll(oldData.members);
+      return oldData.ownerId != uid() &&
+        uid() in oldData.get('activeMemberIds', []) &&
+        next.id == oldData.id &&
+        next.ownerId == oldData.ownerId &&
+        next.createdAt == oldData.createdAt &&
+        next.version == oldData.version &&
+        next.memberIds == oldData.memberIds &&
+        next.expenses == oldData.expenses &&
+        next.members.size() == oldData.members.size() &&
+        removed.size() == 1 &&
+        added.size() == 1 &&
+        removed[0].id == uid() &&
+        added[0].id == uid() &&
+        removed[0].get('status', 'active') == 'active' &&
+        added[0].get('status', '') == 'left' &&
+        // Nada além do status pode mudar na própria entrada.
+        added[0].name == removed[0].name &&
+        added[0].get('virtual', false) == removed[0].get('virtual', false) &&
+        added[0].get('email', '') == removed[0].get('email', '') &&
+        added[0].get('avatarUrl', '') == removed[0].get('avatarUrl', '') &&
+        next.activeMemberIds == oldData.activeMemberIds.removeAll([uid()]);
+    }
+
     function canUpdate(oldData) {
       let next = request.resource.data;
       let owner = oldData.ownerId == uid();
-      let member = uid() in oldData.get('memberIds', []);
+      let member = uid() in oldData.get('activeMemberIds', []);
 
       return signedIn() &&
         next.id == oldData.id &&
@@ -254,7 +285,7 @@ service cloud.firestore {
         next.keys().hasOnly([
           'id', 'name', 'ownerId', 'createdAt', 'updatedAt', 'version',
           'members', 'expenses', 'memberIds', 'activeMemberIds',
-          'currency', 'imageUrl'
+          'currency', 'imageUrl', 'lastActivityAt', 'expiresAt'
         ]) &&
         (next.updatedAt is int || next.updatedAt is float) &&
         next.members is list &&
@@ -267,10 +298,17 @@ service cloud.firestore {
         (
           owner ||
           (
-            next.members.size() >= oldData.members.size() &&
+            // Membro só acrescenta despesa; editar membros passou a ser
+            // exclusivo do dono (ou da própria saída, em regra separada).
+            next.members == oldData.members &&
             next.expenses.size() >= oldData.expenses.size()
           ) ||
           appendsSelf(oldData, next)
+        ) &&
+        // Invariante do TTL: expiresAt é sempre lastActivityAt + 12 meses.
+        (
+          !('lastActivityAt' in next) ||
+          next.expiresAt == next.lastActivityAt + 31536000000
         );
     }
 
@@ -322,11 +360,19 @@ service cloud.firestore {
       allow update: if canUpdate(resource.data);
 
       allow update: if signedIn() &&
+        memberSelfLeave(resource.data, request.resource.data) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'name', 'ownerId', 'createdAt', 'updatedAt', 'version',
+          'members', 'expenses', 'memberIds', 'activeMemberIds',
+          'currency', 'imageUrl', 'lastActivityAt', 'expiresAt'
+        ]);
+
+      allow update: if signedIn() &&
         memberExpenseDelete(resource.data, request.resource.data) &&
         request.resource.data.keys().hasOnly([
           'id', 'name', 'ownerId', 'createdAt', 'updatedAt', 'version',
           'members', 'expenses', 'memberIds', 'activeMemberIds',
-          'currency', 'imageUrl'
+          'currency', 'imageUrl', 'lastActivityAt', 'expiresAt'
         ]);
 
       allow delete: if isOwner(resource.data);

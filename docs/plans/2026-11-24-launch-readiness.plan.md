@@ -347,6 +347,48 @@ Ordem de extração, um passo por commit, cada um com a suíte verde:
 
 ---
 
+## Etapa 3f — Retenção por inatividade e saída do grupo `[NOVA]`
+
+**Retenção.** Grupo parado é excluído depois de 12 meses sem atividade.
+
+| Peça | Implementação |
+|---|---|
+| Campos | `lastActivityAt`, `expiresAt` (`util/groupActivity.ts`) |
+| Gatilho | abrir o grupo grava os campos, no máximo 1x a cada 28 dias |
+| Invariante | regra exige `expiresAt == lastActivityAt + 31536000000` |
+| Exclusão | **TTL policy do Firestore no campo `expiresAt`** |
+
+Por que 28 dias e não "mês calendário": comparar `YYYY-MM` com o relógio do aparelho
+deixa um device com data adiantada gravar um mês futuro e congelar as atualizações.
+Com janela fixa, o pior caso é uma escrita extra por mês.
+
+> ⚠️ **Ação manual pendente:** criar a política de TTL no console
+> (Firestore → TTL → coleção `groups`, campo `expiresAt`). Sem isso os campos são
+> gravados, mas nada é apagado.
+
+**Saída do grupo.** Membro pode sair com saldo zero; o histórico permanece.
+
+| Regra | Detalhe |
+|---|---|
+| Status vira `left` | continua em `members`/`memberIds`, sai de `activeMemberIds` |
+| Histórico preservado | despesas/acertos antigos continuam contando (saldo era zero, então ninguém mais se move) |
+| Novas despesas | regras exigem `paidBy`/`splitAmong` em `activeMemberIds` → quem saiu não entra |
+| Quem saiu não escreve | ramo de membro passou a exigir `activeMemberIds` |
+| Dono não sai | botão só aparece para não-donos |
+| UI | "Sair do grupo" em Ajustes + seção "Ex-membros" na tela de membros |
+
+**Furo fechado junto:** o ramo de membro do `canUpdate` permitia reescrever o array
+de `members` (renomear outros, mudar status do dono). Agora exige
+`next.members == oldData.members`; a única edição permitida é a própria saída,
+validada por `memberSelfLeave` (diff de 1 entrada, só o status muda).
+
+**Testes:** 13 unitários (`groupActivity`) + 6 de regra (saída, saída com nome
+trocado, marcar outro como left, quem saiu não escreve, atividade válida,
+`expiresAt` incoerente). Suíte de regras: 23 passando.
+
+**Privacidade:** a política publicada em `apps.mabesi.dev/mysplit/privacy_policy.html`
+agora descreve a retenção de 12 meses e o direito de sair.
+
 ## Etapa 3e — Política de exclusão quando há acertos `[NOVA, vinda do E2E]`
 
 **Problema:** um acerto é uma linha de despesa (`settlement: true`) que registra um
@@ -539,6 +581,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
+| 3f | ✅ concluída (falta TTL no console) | 2026-11-24 | Retenção 12 meses, auto-saída com saldo zero, furo de membros fechado |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ⏳ aguardando | — | |
