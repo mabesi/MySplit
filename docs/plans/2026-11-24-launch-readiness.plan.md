@@ -537,6 +537,27 @@ Ordenado por ganho/diff:
 
 **Aceite:** todos os pares de texto ≥4.5:1; screenshot revisado por você antes do merge.
 
+### Resultado da execução (2026-12-01)
+
+Aprovada e aplicada. Ratios medidos (WCAG, sobre o fundo real de cada tela):
+
+| Item | Antes | Depois | Ratio final |
+|---|---|---|---|
+| CTA verde (`Criar Grupo`, `Quitar`, salvar convite) | branco 2.67/3.01 | texto `#0F172A` | **6.69** |
+| CTA laranja (`Entrar`, `Salvar`, FABs com texto) | branco 1.95/2.44 | texto `#1E293B` | **7.48** |
+| Selo "Pendente" / avatar âmbar | branco 2.15 | texto `#0F172A` | **8.31** |
+| Secundário pequeno (participantes, data, abas, vazio, rodapé) | `#64748B` 3.07–3.75 | `#94A3B8` | **5.71 / 6.96** |
+| Chip inativo | `#94A3B8` 4.04 | `#CBD5E1` | **6.97** |
+| Avatar e selo de edição | branco/ícone em `#6366F1` 4.47 | fundo `#4F46E5` | **6.29** |
+| Placeholders e busca de moeda | `#64748B` 3.07 | `#94A3B8` | **5.71** |
+| Cabeçalho de seção do CurrencyPicker (11px) | `#64748B` 3.07 | `#94A3B8` | **5.71** |
+| Botão do anúncio (texto e ícone) | branco sobre verde 2.54 | `#0F172A` (branco só no estado desabilitado/cinza) | **7.04** |
+| `ErrorBoundary` | branco sobre `#35b288` 2.67 | `#0F172A` | **6.69** |
+
+**Não alterados (já passavam):** texto branco no CTA rosa da doação (18px bold, 3.67 ≥ 3:1 para texto grande), ícones `#64748B` (3.75 ≥ 3:1 para não-texto), verdes/vermelhos dos saldos e o aviso de compartilhamento (cartão branco).
+
+**Método:** cores alteradas nos estilos; nenhuma mudança de layout. Verificado por screenshot nas telas home (formulário), grupo, saldos, modal de despesa, Ajustes, membros e doação.
+
 ---
 
 ## Etapa 7 — i18n e estados `[SEM MUDANÇA VISÍVEL]`
@@ -789,7 +810,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ✅ concluída | 2026-11-25 | 6/6: provider de 1.050 → 191 linhas em 7 hooks, sem mudança de comportamento |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
-| 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
+| 6 | ✅ concluída | 2026-12-01 | Contraste WCAG AA nos CTAs, chips, avatares, placeholders e textos secundários; screenshot revisado |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
 | 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |

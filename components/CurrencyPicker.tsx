@@ -57,7 +57,7 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                     <TextInput
                         style={styles.search}
                         placeholder={i18n.t('search')}
-                        placeholderTextColor="#64748B"
+                        placeholderTextColor="#94A3B8"
                         value={search}
                         onChangeText={setSearch}
                         autoCapitalize="characters"
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
         flex: 1
     },
     sectionHeader: {
-        color: '#64748B',
+        color: '#94A3B8',
         fontSize: 11,
         fontWeight: '700',
         letterSpacing: 1,

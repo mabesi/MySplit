@@ -767,7 +767,7 @@ export default function GroupDetails() {
                             accessibilityLabel={i18n.t('whatFor')}
                             returnKeyType="next"
                             placeholder={i18n.t('whatFor')}
-                            placeholderTextColor="#64748B"
+                            placeholderTextColor="#94A3B8"
                             value={expenseTitle}
                             onChangeText={setExpenseTitle}
                         />
@@ -777,7 +777,7 @@ export default function GroupDetails() {
                             accessibilityLabel={`${i18n.t('amount')} (${currency})`}
                             returnKeyType="done"
                             placeholder={`${i18n.t('amount')} (${currency})`}
-                            placeholderTextColor="#64748B"
+                            placeholderTextColor="#94A3B8"
                             keyboardType="decimal-pad"
                             value={expenseAmount}
                             onChangeText={(text) => {
@@ -880,7 +880,7 @@ export default function GroupDetails() {
                         <TextInput
                             style={styles.input}
                             placeholder={i18n.t('namePlaceholder')}
-                            placeholderTextColor="#64748B"
+                            placeholderTextColor="#94A3B8"
                             value={newMemberName}
                             onChangeText={setNewMemberName}
                             maxLength={16}
@@ -974,7 +974,7 @@ const styles = StyleSheet.create({
     },
     tab: { flex: 1, padding: 10, alignItems: 'center', borderRadius: 10 },
     activeTab: { backgroundColor: '#334155' },
-    tabText: { color: '#64748B', fontWeight: '600', fontSize: 13 },
+    tabText: { color: '#94A3B8', fontWeight: '600', fontSize: 13 },
     activeTabText: { color: '#F8FAFC' },
     contentContainer: { flex: 1 },
     listContent: { paddingHorizontal: 16, paddingBottom: 100 },
@@ -986,13 +986,13 @@ const styles = StyleSheet.create({
     expenseDetails: { flex: 1 },
     expenseTitle: { fontSize: 15, fontWeight: '600', color: '#F8FAFC' },
     expensePayer: { fontSize: 13, color: '#94A3B8', marginTop: 2 },
-    expenseParticipants: { fontSize: 11, color: '#64748B', marginTop: 2 },
+    expenseParticipants: { fontSize: 11, color: '#94A3B8', marginTop: 2 },
     expenseRight: { alignItems: 'flex-end' },
     expenseAmount: { fontSize: 15, fontWeight: 'bold', color: '#F8FAFC' },
-    expenseDate: { fontSize: 10, color: '#64748B', marginTop: 4 },
+    expenseDate: { fontSize: 10, color: '#94A3B8', marginTop: 4 },
     deleteButton: { marginLeft: 10, padding: 6 },
     settlementAmount: { color: '#35b288' },
-    emptyText: { textAlign: 'center', color: '#64748B', marginTop: 20 },
+    emptyText: { textAlign: 'center', color: '#94A3B8', marginTop: 20 },
     balanceItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderColor: '#334155' },
     memberName: { fontSize: 15, color: '#E2E8F0', fontWeight: '500' },
     balanceAmount: { fontSize: 15, fontWeight: 'bold' },
@@ -1004,7 +1004,7 @@ const styles = StyleSheet.create({
     transactionText: { color: '#94A3B8', fontSize: 13 },
     transactionAmount: { fontSize: 16, fontWeight: 'bold', color: '#F8FAFC', marginTop: 4 },
     settleButton: { backgroundColor: '#35b288', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 8 },
-    settleButtonText: { color: 'white', fontWeight: 'bold', fontSize: 13 },
+    settleButtonText: { color: '#0F172A', fontWeight: 'bold', fontSize: 13 },
     settledContainer: { alignItems: 'center', marginTop: 30 },
     settledText: { color: '#35b288', fontSize: 16, fontWeight: 'bold', marginTop: 10 },
     fabContainer: { position: 'absolute', bottom: 60, right: 16, alignItems: 'center' },
@@ -1017,19 +1017,19 @@ const styles = StyleSheet.create({
     chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 },
     chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18, backgroundColor: '#334155', marginRight: 8, marginBottom: 8, borderWidth: 1, borderColor: '#475569' },
     activeChip: { backgroundColor: '#4F46E5', borderColor: '#6366F1' },
-    chipText: { color: '#94A3B8', fontSize: 13 },
+    chipText: { color: '#CBD5E1', fontSize: 13 },
     activeChipText: { color: 'white', fontWeight: '600' },
     modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
     cancelButton: { padding: 14, marginRight: 10 },
     cancelButtonText: { color: '#94A3B8', fontSize: 15 },
     saveButton: { borderRadius: 12, overflow: 'hidden' },
-    saveButtonText: { color: 'white', fontWeight: 'bold', fontSize: 15 },
+    saveButtonText: { color: '#1E293B', fontWeight: 'bold', fontSize: 15 },
     gradientButton: { paddingVertical: 12, paddingHorizontal: 20 },
     settingsSection: { marginBottom: 24 },
     membersContainer: { backgroundColor: '#0F172A', borderRadius: 12, padding: 4, borderWidth: 1, borderColor: '#334155' },
     memberItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: '#334155' },
     memberInfo: { flexDirection: 'row', alignItems: 'center', flex: 1 },
-    memberAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#6366F1', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+    memberAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center', marginRight: 10 },
     memberAvatarText: { color: '#FFF', fontSize: 14, fontWeight: '600' },
     imagePickerContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
     pickImageButton: { backgroundColor: '#334155', padding: 10, borderRadius: 8, marginRight: 12, flexDirection: 'row', alignItems: 'center' },

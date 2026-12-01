@@ -134,7 +134,7 @@ export default function MembersScreen() {
                                 <View key={m.id} style={styles.memberItem}>
                                     <View style={styles.memberInfo}>
                                         <View style={[styles.avatar, { backgroundColor: '#F59E0B' }]}>
-                                            <Text style={styles.avatarText}>{m.name.charAt(0).toUpperCase()}</Text>
+                                            <Text style={[styles.avatarText, { color: '#0F172A' }]}>{m.name.charAt(0).toUpperCase()}</Text>
                                         </View>
                                         <Text style={styles.memberName}>{m.name}</Text>
                                     </View>
@@ -245,7 +245,7 @@ export default function MembersScreen() {
                             returnKeyType="done"
                             onSubmitEditing={handleAddMember}
                             placeholder={i18n.t('namePlaceholder')}
-                            placeholderTextColor="#64748B"
+                            placeholderTextColor="#94A3B8"
                             value={newMemberName}
                             onChangeText={setNewMemberName}
                             maxLength={16}
@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
         borderBottomColor: '#334155',
     },
     memberInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#6366F1', justifyContent: 'center', alignItems: 'center' },
+    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#4F46E5', justifyContent: 'center', alignItems: 'center' },
     avatarText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
     memberName: { color: '#F8FAFC', fontSize: 16, fontWeight: '500' },
     roleText: { color: '#94A3B8', fontSize: 12 },
@@ -330,6 +330,6 @@ const styles = StyleSheet.create({
     cancelButton: { padding: 14, marginRight: 10 },
     cancelButtonText: { color: '#94A3B8', fontSize: 15 },
     saveButton: { borderRadius: 12, overflow: 'hidden' },
-    saveButtonText: { color: 'white', fontWeight: 'bold', fontSize: 15 },
+    saveButtonText: { color: '#0F172A', fontWeight: 'bold', fontSize: 15 },
     gradientButton: { paddingVertical: 12, paddingHorizontal: 20 },
 });

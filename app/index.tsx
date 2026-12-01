@@ -449,7 +449,7 @@ export default function HomeScreen() {
                                             <TextInput
                                                 style={styles.input}
                                                 placeholder={i18n.t('groupNamePlaceholder')}
-                                                placeholderTextColor="#64748B"
+                                                placeholderTextColor="#94A3B8"
                                                 value={name}
                                                 onChangeText={setName}
                                                 maxLength={16}
@@ -465,7 +465,7 @@ export default function HomeScreen() {
                                                 <TextInput
                                                     style={styles.input}
                                                     placeholder={i18n.t('yourNamePlaceholder')}
-                                                    placeholderTextColor="#64748B"
+                                                    placeholderTextColor="#94A3B8"
                                                     value={userName}
                                                     onChangeText={setUserName}
                                                     maxLength={16}
@@ -503,7 +503,7 @@ export default function HomeScreen() {
                                             testID="button-create-group"
                                         >
                                             <LinearGradient colors={['#35b288', '#22a699']} style={styles.gradientButton}>
-                                                <Text style={styles.buttonText}>
+                                                <Text style={styles.buttonTextOnGreen}>
                                                     {isLoading ? i18n.t('creating') : i18n.t('createGroup')}
                                                 </Text>
                                             </LinearGradient>
@@ -516,7 +516,7 @@ export default function HomeScreen() {
                                             <TextInput
                                                 style={styles.input}
                                                 placeholder={i18n.t('yourNamePlaceholder')}
-                                                placeholderTextColor="#64748B"
+                                                placeholderTextColor="#94A3B8"
                                                 value={userName}
                                                 onChangeText={setUserName}
                                                 accessibilityLabel={i18n.t('yourNamePlaceholder')}
@@ -530,7 +530,7 @@ export default function HomeScreen() {
                                             <TextInput
                                                 style={styles.input}
                                                 placeholder={i18n.t('groupIdPlaceholder')}
-                                                placeholderTextColor="#64748B"
+                                                placeholderTextColor="#94A3B8"
                                                 value={joinId}
                                                 onChangeText={setJoinId}
                                                 autoCapitalize="none"
@@ -547,7 +547,7 @@ export default function HomeScreen() {
                                             disabled={isLoading}
                                         >
                                             <LinearGradient colors={['#fba74f', '#e09646']} style={styles.gradientButton}>
-                                                <Text style={styles.buttonText}>
+                                                <Text style={styles.buttonTextOnOrange}>
                                                     {isLoading ? i18n.t('joining') : i18n.t('joinGroup')}
                                                 </Text>
                                             </LinearGradient>
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
         gap: 3,
     },
     pendingBadgeText: {
-        color: '#FFFFFF',
+        color: '#0F172A',
         fontSize: 10,
         fontWeight: '700',
     },
@@ -829,7 +829,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#334155',
     },
     tabText: {
-        color: '#64748B',
+        color: '#94A3B8',
         fontWeight: '600',
         fontSize: 13,
     },
@@ -860,7 +860,7 @@ const styles = StyleSheet.create({
     },
     currencyText: {
         flex: 1,
-        color: '#64748B',
+        color: '#94A3B8',
         padding: 12,
         fontSize: 15,
     },
@@ -886,6 +886,16 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         color: 'white',
+        fontWeight: 'bold',
+        fontSize: 15,
+    },
+    buttonTextOnGreen: {
+        color: '#0F172A',
+        fontWeight: 'bold',
+        fontSize: 15,
+    },
+    buttonTextOnOrange: {
+        color: '#1E293B',
         fontWeight: 'bold',
         fontSize: 15,
     },
@@ -928,7 +938,7 @@ const styles = StyleSheet.create({
         marginBottom: 2,
     },
     footerUrl: {
-        color: '#64748B',
+        color: '#94A3B8',
         fontSize: 12,
         fontWeight: '500',
     },

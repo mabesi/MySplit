@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
     },
     buttonText: {
-        color: 'white',
+        color: '#0F172A',
         fontSize: 15,
         fontWeight: 'bold',
     },

@@ -109,8 +109,8 @@ export default function DonateScreen() {
                                 colors={loaded ? ['#10B981', '#059669'] : ['#475569', '#334155']}
                                 style={styles.gradientButton}
                             >
-                                <Ionicons name="play-circle" size={24} color="white" style={{ marginRight: 8 }} />
-                                <Text style={styles.adButtonText}>
+                                <Ionicons name="play-circle" size={24} color={loaded ? '#0F172A' : 'white'} style={{ marginRight: 8 }} />
+                                <Text style={[styles.adButtonText, !loaded && styles.adButtonTextDisabled]}>
                                     {loaded ? i18n.t('watchAd') : i18n.t('loadingAd')}
                                 </Text>
                             </LinearGradient>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#334155',
     },
     separatorText: {
-        color: '#64748B',
+        color: '#94A3B8',
         fontSize: 14,
         fontWeight: '600',
         marginHorizontal: 16,
@@ -218,8 +218,11 @@ const styles = StyleSheet.create({
         opacity: 0.6,
     },
     adButtonText: {
-        color: 'white',
+        color: '#0F172A',
         fontSize: 16,
         fontWeight: 'bold',
+    },
+    adButtonTextDisabled: {
+        color: '#F8FAFC',
     },
 });
