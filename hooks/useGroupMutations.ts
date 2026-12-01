@@ -180,7 +180,7 @@ export function useGroupMutations({
     const updateExpense = async (
         expenseId: string,
         changes: ExpenseChanges
-    ): Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' | 'invalid_amount' }> => {
+    ): Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_immutable' | 'has_later_settlement' | 'not_found' | 'invalid_amount' }> => {
         const base = currentGroupRef.current ?? currentGroup;
         if (!base) return { success: false, status: 'not_found' as const };
 

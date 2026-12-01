@@ -1,12 +1,13 @@
 import type { Expense, Group } from '../types';
 
 /**
- * Regras de exclusão de despesa, compartilhadas pela UI e pelo contexto.
+ * Regras de exclusão e edição de despesa, compartilhadas pela UI, pelo hook e
+ * pelo contexto.
  *
  * O motivo de existirem: um acerto (settlement) é uma linha de despesa que
- * registra um pagamento. Apagar a despesa original depois do acerto não "desfaz"
- * a dívida — ele apenas some com ela, deixando o acerto sozinho e invertendo
- * quem deve a quem.
+ * registra um pagamento. Apagar ou editar a despesa original depois do acerto
+ * não "desfaz" a dívida — ele apenas some com ela, deixando o acerto sozinho e
+ * invertendo quem deve a quem.
  */
 
 const LEGACY_SETTLEMENT_TITLES = ['Settlement', 'Quitação', 'Quitación'];
@@ -27,29 +28,6 @@ export function expenseCreatedAt(expense: Expense): number {
     return 0;
 }
 
-export type DeleteBlockReason =
-    | 'not_allowed'
-    | 'settlement_owner_only'
-    | 'has_later_settlement';
-
-export type DeleteDecision =
-    | { allowed: true }
-    | { allowed: false; reason: DeleteBlockReason };
-
-/**
- * A despesa pode ser editada enquanto nenhum acerto posterior depender dela.
- * A edição é permitida ao criador da despesa e ao dono do grupo — a mesma
- * política da exclusão, trocando "excluir" por "editar".
- *
- * Um acerto também é uma despesa, mas representa um pagamento já registrado;
- * só o dono altera (mesma regra da exclusão).
- */
-export type EditBlockReason = DeleteBlockReason;
-
-export type EditDecision =
-    | { allowed: true }
-    | { allowed: false; reason: EditBlockReason };
-
 function hasLaterSettlement(group: Pick<Group, 'expenses'>, expense: Expense): boolean {
     const createdAt = expenseCreatedAt(expense);
     return group.expenses.some(
@@ -59,6 +37,19 @@ function hasLaterSettlement(group: Pick<Group, 'expenses'>, expense: Expense): b
             expenseCreatedAt(candidate) > createdAt
     );
 }
+
+// ---------------------------------------------------------------------------
+// Exclusão
+// ---------------------------------------------------------------------------
+
+export type DeleteBlockReason =
+    | 'not_allowed'
+    | 'settlement_owner_only'
+    | 'has_later_settlement';
+
+export type DeleteDecision =
+    | { allowed: true }
+    | { allowed: false; reason: DeleteBlockReason };
 
 export function canDeleteExpense(
     group: Pick<Group, 'ownerId' | 'expenses'>,
@@ -83,6 +74,25 @@ export function canDeleteExpense(
     return { allowed: true };
 }
 
+// ---------------------------------------------------------------------------
+// Edição
+// ---------------------------------------------------------------------------
+
+export type EditBlockReason = 'not_allowed' | 'settlement_immutable' | 'has_later_settlement';
+
+export type EditDecision =
+    | { allowed: true }
+    | { allowed: false; reason: EditBlockReason };
+
+/**
+ * A despesa pode ser editada enquanto nenhum acerto posterior depender dela.
+ * A edição é permitida ao criador da despesa e ao dono do grupo — a mesma
+ * política da exclusão, trocando "excluir" por "editar".
+ *
+ * Um acerto (quitação) NÃO é editável por ninguém, nem pelo dono: ele é o
+ * comprovante de um pagamento já registrado. Para corrigir, o dono exclui o
+ * acerto e quita de novo, deixando rastro no histórico.
+ */
 export function canEditExpense(
     group: Pick<Group, 'ownerId' | 'expenses'>,
     expense: Expense,
@@ -95,7 +105,7 @@ export function canEditExpense(
     }
 
     if (isSettlement(expense)) {
-        return isOwner ? { allowed: true } : { allowed: false, reason: 'settlement_owner_only' };
+        return { allowed: false, reason: 'settlement_immutable' };
     }
 
     if (hasLaterSettlement(group, expense)) {
@@ -104,4 +114,3 @@ export function canEditExpense(
 
     return { allowed: true };
 }
-

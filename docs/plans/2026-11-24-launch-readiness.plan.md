@@ -632,7 +632,7 @@ Pedidos do produto fora do plano original, entregues juntos.
 |---|---|
 | Quem edita | criador da despesa **ou** dono do grupo (`utils/expenseLogic.ts` → `canEditExpense`) |
 | Até quando | enquanto não existir **acerto posterior** (mesma ordem de `createdAt` usada na exclusão) |
-| Acertos | continuam sendo registros de pagamento: só o dono edita (igual à exclusão) |
+| Acertos (quitações) | **ninguém edita, nem o dono** — é comprovante de pagamento; para corrigir, o dono exclui o acerto e quita de novo |
 | Campos editáveis | título, valor, pagador, divisão e data |
 | Campos imutáveis | `id`, `createdBy`, `createdAt`, `settlement` — preservados no hook, no serviço e nas regras |
 | UI | lápis na linha da despesa quando permitido; reusa o modal em modo "Editar Despesa" |
@@ -640,11 +640,14 @@ Pedidos do produto fora do plano original, entregues juntos.
 
 **Servidor:** novo ramo `memberExpenseEdit` nas regras. Ele exige tamanho igual,
 exatamente uma despesa trocada (mesmo `id`), `createdBy` do autor original,
-não-acerto e `createdBy`/`createdAt` inalterados. A condição "acerto posterior"
-fica **só no cliente**: exige comparar timestamps percorrendo a lista, o que as
-regras não conseguem fazer sem estourar o orçamento de expressões (mesma
-limitação documentada no Anexo A). O limite é aceitável: quem burlar só altera
-o próprio grupo, e o cálculo de saldo é auditável pelo histórico.
+não-acerto e `createdBy`/`createdAt` inalterados. Além disso, o helper
+`noSettlementEdit` bloqueia a edição de acerto para **qualquer** usuário (inclusive
+o dono) quando o tamanho da lista não mudou; acréscimos e remoções continuam
+passando (quitar e excluir acerto). A condição "acerto posterior" fica **só no
+cliente**: exige comparar timestamps percorrendo a lista, o que as regras não
+conseguem fazer sem estourar o orçamento de expressões (mesma limitação
+documentada no Anexo A). O limite é aceitável: quem burlar só altera o próprio
+grupo, e o cálculo de saldo é auditável pelo histórico.
 
 ### 10.2 Home com formulário recolhido
 
@@ -664,15 +667,14 @@ caber na largura reduzida.
 
 | Verificação | Resultado |
 |---|---|
-| Unitários | 227 testes / 19 suítes (11 novos: `canEditExpense` + `updateExpense`) |
-| Regras (emulador) | 29 passando (6 novos: edição pelo criador, bloqueio para terceiro, bloqueio de acerto, criador imutável, dono editando, acréscimo de despesa preservado) |
+| Unitários | 228 testes / 19 suítes (12 novos: `canEditExpense` + `updateExpense`) |
+| Regras (emulador) | 31 passando (8 novos: edição pelo criador, bloqueio para terceiro, bloqueio de acerto para membro e para dono, criador imutável, dono editando despesa alheia, acréscimo preservado, exclusão de acerto preservada) |
 | E2E `0082022511` | fluxo 02 verde ponta a ponta, incluindo editar "Cafe" → "Cafe editado" e depois excluir |
 | `tsc` / `eslint` | limpos |
 
-**Pendente de deploy:** `firebase deploy --only firestore:rules` para ativar o
-ramo `memberExpenseEdit` em produção. Sem o deploy a edição continua funcionando
-(regras antigas permitiam edição por qualquer membro), mas a restrição
-criador/dono só vale no cliente.
+**Deploy:** regras publicadas em `mysplit-c5132` em 2026-12-01
+(`firebase deploy --only firestore:rules`, "compiled successfully" / "released").
+O ramo `memberExpenseEdit` e o `noSettlementEdit` estão ativos em produção.
 
 ---
 
@@ -728,7 +730,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | 🟡 parcial | 2026-12-01 | Fluxos 01, 02, 03, 04, 05 e 06 verdes (02 destravado com testIDs e ajustes de teclado/scroll). Faltam: modo avião/outbox, membro pendente e TalkBack |
 | 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
-| 10 | ✅ concluída (regras pendentes de deploy) | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha |
+| 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 
 ---
 

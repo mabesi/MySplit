@@ -301,14 +301,10 @@ export default function GroupDetails() {
                 });
 
                 if (!result.success) {
-                    Alert.alert(
-                        i18n.t('error'),
-                        i18n.t(
-                            result.status === 'settlement_owner_only'
-                                ? 'editBlockedSettlementOwner'
-                                : 'editBlockedSettled'
-                        )
-                    );
+                    const messageKey = result.status === 'settlement_immutable'
+                        ? 'editBlockedSettlement'
+                        : 'editBlockedSettled';
+                    Alert.alert(i18n.t('error'), i18n.t(messageKey));
                     return;
                 }
             } else {

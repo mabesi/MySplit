@@ -296,13 +296,25 @@ service cloud.firestore {
         next.activeMemberIds == oldData.activeMemberIds.removeAll([uid()]);
     }
 
+    /**
+     * Quitações são comprovantes de pagamento: ninguém edita, nem o dono.
+     * Elas continuam podendo ser criadas (quitar) e excluídas (só o dono).
+     * Quando a lista mantém o tamanho e um item mudou, esse item não pode ser
+     * um acerto — mudanças de tamanho são acréscimos/remoções e passam aqui.
+     */
+    function noSettlementEdit(oldData, next) {
+      let changed = oldData.expenses.removeAll(next.expenses);
+      return changed.size() == 0 ||
+        next.expenses.size() != oldData.expenses.size() ||
+        changed[0].get('settlement', false) == false;
+    }
+
     function canUpdate(oldData) {
       let next = request.resource.data;
       let owner = oldData.ownerId == uid();
       let member = uid() in oldData.get('activeMemberIds', []);
 
-      return signedIn() &&
-        next.id == oldData.id &&
+      return signedIn() &&        next.id == oldData.id &&
         next.ownerId == oldData.ownerId &&
         next.createdAt == oldData.createdAt &&
         next.version == oldData.version &&
@@ -318,6 +330,7 @@ service cloud.firestore {
         next.members[0].id == oldData.ownerId &&
         next.expenses is list &&
         next.expenses.size() <= 5000 &&
+        noSettlementEdit(oldData, next) &&
         (owner || member || appendsSelf(oldData, next)) &&
         (
           owner ||

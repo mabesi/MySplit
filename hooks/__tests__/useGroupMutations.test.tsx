@@ -170,6 +170,21 @@ describe('useGroupMutations', () => {
         expect(enqueueOperation).toHaveBeenCalledWith(expect.objectContaining({ type: 'updateExpense' }));
     });
 
+    it('updateExpense recusa editar um acerto, mesmo para o dono', async () => {
+        const settlement = makeExpense({
+            id: 's1', title: 'Quitação', settlement: true, amount: 5,
+            paidBy: 'ana', splitAmong: ['owner-1'], createdBy: 'owner-1', createdAt: 1_000,
+        });
+        const { enqueueOperation, getApi } = await setup(makeGroupOfThree([settlement]));
+
+        const result = await getApi().updateExpense('s1', {
+            title: 'Quitação', amount: 7, paidBy: 'ana', splitAmong: ['owner-1'], date: 1_000,
+        });
+
+        expect(result).toEqual({ success: false, status: 'settlement_immutable' });
+        expect(enqueueOperation).not.toHaveBeenCalled();
+    });
+
     it('updateExpense ignora valor zero', async () => {
         const group = makeGroupOfThree([
             makeExpense({ id: 'e1', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1'], createdBy: 'owner-1' }),

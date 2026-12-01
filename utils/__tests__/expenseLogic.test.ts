@@ -156,13 +156,16 @@ describe('canEditExpense', () => {
         expect(canEditExpense(group, baseExpense, OWNER)).toEqual({ allowed: true });
     });
 
-    it('somente o dono pode editar um acerto', () => {
+    it('ninguém edita um acerto, nem o dono', () => {
         const settlementOwnedByAna = { ...laterSettlement, createdBy: ANA };
         const group = makeGroupOfThree([baseExpense, settlementOwnedByAna]);
         expect(canEditExpense(group, settlementOwnedByAna, ANA)).toEqual({
             allowed: false,
-            reason: 'settlement_owner_only',
+            reason: 'settlement_immutable',
         });
-        expect(canEditExpense(group, settlementOwnedByAna, OWNER)).toEqual({ allowed: true });
+        expect(canEditExpense(group, settlementOwnedByAna, OWNER)).toEqual({
+            allowed: false,
+            reason: 'settlement_immutable',
+        });
     });
 });

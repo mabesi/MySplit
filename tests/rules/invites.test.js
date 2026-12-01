@@ -683,3 +683,29 @@ test('membro ativo continua podendo acrescentar despesa', async () => {
         })
     );
 });
+
+test('dono também não edita um acerto', async () => {
+    await seedGroupWithExpense(
+        expenseDoc({ title: 'Quitação', settlement: true, createdBy: OWNER })
+    );
+
+    await assertFails(
+        updateDoc(doc(db(OWNER), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ title: 'Quitação', settlement: true, createdBy: OWNER, amount: 99 })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('dono ainda pode excluir um acerto', async () => {
+    await seedGroupWithExpense(
+        expenseDoc({ title: 'Quitação', settlement: true, createdBy: OWNER })
+    );
+
+    await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'groups', GROUP_ID), {
+            expenses: [],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
