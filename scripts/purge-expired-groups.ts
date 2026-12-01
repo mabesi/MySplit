@@ -107,7 +107,10 @@ function printHelp() {
     console.log(`Exclusão de grupos inativos (retenção de 12 meses)
 
 Uso:
-  npm run purge:groups [opções]
+  npm run purge:groups -- [opções]
+
+O separador -- é obrigatório: sem ele o npm consome as opções e o script não as vê.
+Alternativa sem npm: npx tsx scripts/purge-expired-groups.ts [opções]
 
 Opções:
   --apply             Apaga de verdade (sem isto, apenas lista)

@@ -44,6 +44,10 @@ yarn-error.*
 # Secrets
 manage_secrets.sh
 
+# Service account keys (scripts operacionais / CI)
+*-adminsdk-*.json
+service-account*.json
+
 # Local knowledge graph output (graphify)
 graphify-out/
 
