@@ -450,7 +450,7 @@ export default function HomeScreen() {
                                             />
                                         </View>
                                         <View style={styles.inlineFields}>
-                                            <View style={[styles.inputContainer, styles.inlineField]}>
+                                            <View style={[styles.inputContainer, styles.inlineField, styles.inlineFieldWide]}>
                                                 <Ionicons name="person-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
                                                 <TextInput
                                                     style={styles.input}
@@ -467,7 +467,7 @@ export default function HomeScreen() {
                                                 />
                                             </View>
                                             <TouchableOpacity
-                                                style={[styles.inputContainer, styles.inlineField]}
+                                                style={[styles.inputContainer, styles.inlineField, styles.inlineFieldCompact]}
                                                 onPress={() => setShowCurrencyPicker(true)}
                                                 testID="select-currency"
                                                 accessibilityRole="button"
@@ -477,9 +477,8 @@ export default function HomeScreen() {
                                                         : i18n.t('selectCurrency')
                                                 }
                                             >
-                                                <Ionicons name="cash-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
                                                 <Text
-                                                    style={[styles.currencyText, currency && styles.currencyTextFilled]}
+                                                    style={[styles.currencyText, styles.currencyTextCompact, currency && styles.currencyTextFilled]}
                                                     numberOfLines={1}
                                                 >
                                                     {currency || i18n.t('currency')}
@@ -804,6 +803,12 @@ const styles = StyleSheet.create({
     inlineField: {
         flex: 1,
     },
+    inlineFieldWide: {
+        flex: 1.6,
+    },
+    inlineFieldCompact: {
+        flex: 1,
+    },
     tab: {
         flex: 1,
         paddingVertical: 10,
@@ -851,6 +856,9 @@ const styles = StyleSheet.create({
     },
     currencyTextFilled: {
         color: '#F8FAFC',
+    },
+    currencyTextCompact: {
+        paddingHorizontal: 10,
     },
     currencyChevron: {
         paddingRight: 12,
