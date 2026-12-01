@@ -373,39 +373,66 @@ Ordem de extração, um passo por commit, cada um com a suíte verde:
 | Campos | `lastActivityAt` (int) e `expiresAt` (**Timestamp**) — `utils/groupActivity.ts` |
 | Gatilho | abrir o grupo grava os campos, no máximo 1x a cada 28 dias |
 | Invariante | regra exige `expiresAt == lastActivityAt + 31536000000` |
-| Exclusão | **TTL policy do Firestore no campo `expiresAt`** |
+| Exclusão | **script mensal** `scripts/purge-expired-groups.ts` (TTL nativo fica para quando o Blaze liberar) |
 
 Por que 28 dias e não "mês calendário": comparar `YYYY-MM` com o relógio do aparelho
 deixa um device com data adiantada gravar um mês futuro e congelar as atualizações.
 Com janela fixa, o pior caso é uma escrita extra por mês.
 
-> ⚠️ **BLOQUEADO (2026-11-25):** o TTL **exige o plano Blaze** — a documentação de
-> preços lista "TTL deletes" entre os recursos sem uso gratuito. A ativação do Blaze
-> está falhando na conta de pagamento, então a etapa foi adiada.
+> ⚠️ **TTL BLOQUEADO (2026-11-25):** o TTL **exige o plano Blaze** — a
+> documentação de preços lista "TTL deletes" entre os recursos sem uso gratuito.
+> A ativação do Blaze segue falhando na conta de pagamento do responsável.
 >
-> **Enquanto isso a retenção NÃO é aplicada.** Os campos são gravados (metadados
-> inofensivos), mas nada é apagado. A política de privacidade publicada promete
-> exclusão automática em 12 meses — promessa que hoje não é cumprida.
+> ## Alternativa adotada (2026-12-01): exclusão mensal por script local
 >
-> **Antes do lançamento, escolher uma das duas:**
-> 1. Blaze + política de TTL no Cloud Console (30 segundos, custo ~zero); ou
-> 2. Limpeza agendada por GitHub Action com service account (`--dry-run` por padrão),
->    que não exige billing.
+> Em vez de TTL, a retenção é aplicada por `scripts/purge-expired-groups.ts`,
+> executado manualmente **1x por mês** na máquina do responsável. Não usa
+> billing: apagar documentos comuns está no free tier; o que exige Blaze é
+> apenas o recurso TTL.
 >
-> Se nenhuma das duas entrar antes do lançamento, o texto da política precisa ser
-> flexibilizado (ex.: "podem ser excluídos") para não prometer algo que o sistema
-> não faz.
+> ```bash
+> npm run purge:groups                          # dry-run: lista o que venceria
+> npm run purge:groups -- --apply               # apaga
+> npm run purge:groups -- --apply --invites     # apaga também convites vencidos
+> ```
 >
-> **Passo a passo quando o Blaze liberar:** criar a política de TTL no **console do Google Cloud**
+> - **Credencial:** `--key <arquivo.json>` ou `GOOGLE_APPLICATION_CREDENTIALS`.
+>   Chave criada em Firebase → Configurações do projeto → Contas de serviço →
+>   Gerar nova chave privada. Papel **Cloud Datastore User** é suficiente.
+> - **Segurança:** sem `--apply` nada é apagado; `--limit` (padrão 500) limita a
+>   execução e o script avisa quando a consulta foi truncada.
+> - **Cobertura:** consulta `groups` por `expiresAt <= agora` nos dois tipos
+>   históricos (Timestamp atual e epoch numérico legado) e seleciona por
+>   `utils/retention.ts`; grupos sem `expiresAt` e futuros nunca entram.
+> - **Convites:** opcional via `--invites`, que hoje também acumulam sem limite.
+> - **Emulador:** com `FIRESTORE_EMULATOR_HOST` o script dispensa credencial,
+>   o que permite validar antes de rodar em produção.
+>
+> **Validado contra o emulador:** 4 grupos semeados (vencido Timestamp, vencido
+> numérico, futuro, sem `expiresAt`) + 2 convites; dry-run listou 2, `--apply
+> --invites` apagou exatamente os 2 vencidos e o convite vencido, preservando
+> `future`, `no-expiry` e o convite válido. 8 testes unitários em
+> `utils/__tests__/retention.test.ts`.
+>
+> **Custo:** zero em infraestrutura; o custo real é operacional — a execução é
+> manual. Se algum mês passar em branco, grupos ficam além dos 12 meses até a
+> próxima execução.
+>
+> **Se o Blaze voltar a funcionar:** migrar para a política de TTL no **console do Google Cloud**
 > (não no Firebase): `console.cloud.google.com/firestore/databases` → selecionar o
 > banco → **Time-to-live** → Create Policy → collection group `groups`, field
-> `expiresAt`.
+> `expiresAt`. Aí o script pode ser aposentado.
 >
 > **O campo precisa ser Timestamp.** A documentação do Firestore exige um valor
 > `Date and time`; com epoch em número a política é criada e **nunca apaga nada**.
 > Por isso `refreshGroupActivity` grava `Timestamp.fromMillis(...)` (commit
 > posterior à primeira versão). Documentos que já tinham `expiresAt` inteiro só
-> migram no próximo toque (até 28 dias) — o TTL os ignora até lá.
+> migram no próximo toque (até 28 dias) — o TTL os ignora até lá, mas o script
+> cobre os dois formatos.
+>
+> **Política de privacidade:** o texto publicado ainda promete exclusão
+> automática; será ajustado no fechamento do projeto para refletir a rotina
+> mensal (decisão de 2026-12-01: não alterar agora).
 
 **Saída do grupo.** Membro pode sair com saldo zero; o histórico permanece.
 
@@ -721,7 +748,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3 | ⏳ aguardando | — | depende de D2 |
 | 3b | ✅ concluída | 2026-11-24 | B1, B2, B3, B4 corrigidos; 29 testes verdes; `tsc`/`eslint` limpos; smoke no device OK |
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
-| 3f | 🟡 código pronto, exclusão bloqueada | 2026-11-25 | Campos + auto-saída + regra implementados; **TTL exige Blaze** e o billing está com erro na conta de pagamento |
+| 3f | ✅ concluída (sem TTL) | 2026-12-01 | Campos + auto-saída + regra + `scripts/purge-expired-groups.ts` (mensal, dry-run padrão, validado no emulador). TTL fica para quando o Blaze liberar |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
 | 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
 | 4 | ✅ concluída | 2026-11-25 | 6/6: provider de 1.050 → 191 linhas em 7 hooks, sem mudança de comportamento |
