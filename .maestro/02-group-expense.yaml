@@ -9,25 +9,53 @@ appId: com.mabesi.mysplit
 # --- criar grupo ---
 - tapOn:
     id: "tab-create"
+- scrollUntilVisible:
+    element:
+      id: "input-group-name"
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     id: "input-group-name"
 - inputText: "E2E MAESTRO"
+- hideKeyboard
 - tapOn:
     id: "input-your-name"
 - inputText: "Testador"
-- tapOn: "Selecionar moeda"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "select-currency"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "select-currency"
 - extendedWaitUntil:
-    visible: "BRL"
+    visible:
+      id: "input-currency-search"
     timeout: 10000
-- tapOn: "BRL"
+- tapOn:
+    id: "input-currency-search"
+- inputText: "BRL"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "currency-BRL"
+    timeout: 10000
+- tapOn:
+    id: "currency-BRL"
+- extendedWaitUntil:
+    visible: "Moeda: BRL.*"
+    timeout: 10000
 - tapOn:
     id: "button-create-group"
 
 # --- grupo aberto ---
 - extendedWaitUntil:
-    visible: "E2E MAESTRO"
+    visible:
+      id: "fab-expand"
     timeout: 25000
-- assertVisible: "R\\$ 0,00"
+- assertVisible: "E2E MAESTRO"
+- assertVisible: "R\\$.*0,00"
 
 # --- adicionar despesa ---
 - tapOn:
@@ -43,12 +71,13 @@ appId: com.mabesi.mysplit
 - tapOn:
     id: "input-expense-amount"
 - inputText: "12,50"
+- hideKeyboard
 - tapOn: "Testador"
 - tapOn: "Salvar"
 - extendedWaitUntil:
     visible: "Cafe"
     timeout: 15000
-- assertVisible: "R\\$ 12,50"
+- assertVisible: "R\\$.*12,50"
 
 # --- excluir a despesa ---
 - tapOn:
@@ -61,9 +90,11 @@ appId: com.mabesi.mysplit
 
 # --- limpar: excluir o grupo de teste ---
 - tapOn: "Configurações do Grupo"
-- extendedWaitUntil:
-    visible: "Excluir Grupo"
-    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: "Excluir Grupo"
+    direction: DOWN
+    timeout: 15000
 - tapOn: "Excluir Grupo"
 - tapOn: "Excluir"
 - extendedWaitUntil:

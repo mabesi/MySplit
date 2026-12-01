@@ -422,6 +422,13 @@ export default function HomeScreen() {
                                         <TouchableOpacity
                                             style={styles.inputContainer}
                                             onPress={() => setShowCurrencyPicker(true)}
+                                            testID="select-currency"
+                                            accessibilityRole="button"
+                                            accessibilityLabel={
+                                                currency
+                                                    ? `${i18n.t('currency')}: ${currency}`
+                                                    : i18n.t('selectCurrency')
+                                            }
                                         >
                                             <Ionicons name="cash-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
                                             <Text
@@ -438,6 +445,7 @@ export default function HomeScreen() {
                                             style={[styles.button, isLoading && { opacity: 0.7 }]}
                                             onPress={handleCreate}
                                             disabled={isLoading}
+                                            testID="button-create-group"
                                         >
                                             <LinearGradient colors={['#35b288', '#22a699']} style={styles.gradientButton}>
                                                 <Text style={styles.buttonText}>

@@ -1,0 +1,35 @@
+appId: com.mabesi.mysplit
+---
+# Troca de idioma na home: en → es → pt, com os textos acompanhando.
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible:
+      id: "lang-pt"
+    timeout: 30000
+
+- tapOn:
+    id: "lang-en"
+- extendedWaitUntil:
+    visible: "Manage shared expenses effortlessly"
+    timeout: 10000
+- assertVisible: "My Groups"
+- assertVisible: "Create"
+- assertVisible: "Join"
+
+- tapOn:
+    id: "lang-es"
+- extendedWaitUntil:
+    visible: "Gestiona gastos compartidos fácilmente"
+    timeout: 10000
+- assertVisible: "Mis Grupos"
+- assertVisible: "Crear"
+- assertVisible: "Unirse"
+
+- tapOn:
+    id: "lang-pt"
+- extendedWaitUntil:
+    visible: "Gerencie despesas compartilhadas facilmente"
+    timeout: 10000
+- assertVisible: "Meus Grupos"
+- assertVisible: "Criar"
+- assertVisible: "Entrar"

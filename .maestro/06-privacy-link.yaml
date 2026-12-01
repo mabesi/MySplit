@@ -1,0 +1,27 @@
+appId: com.mabesi.mysplit
+---
+# Abre Ajuda → Política de Privacidade e confirma que o link sai do app.
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+
+- tapOn: "Ajuda"
+- extendedWaitUntil:
+    visible: "Bem-vindo ao MySplit!"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "link-privacy-policy"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "link-privacy-policy"
+- extendedWaitUntil:
+    visible: "apps\\.mabesi\\.dev/mysplit/privacy_policy\\.html"
+    timeout: 30000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "link-privacy-policy"
+    timeout: 15000

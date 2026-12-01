@@ -64,6 +64,7 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                         autoCorrect={false}
                         accessibilityLabel={i18n.t('search')}
                         returnKeyType="search"
+                        testID="input-currency-search"
                     />
 
                     <SectionList
@@ -89,6 +90,7 @@ export function CurrencyPicker({ visible, selected, onSelect, onClose }: Currenc
                                         onSelect(item.code);
                                         handleClose();
                                     }}
+                                    testID={`currency-${item.code}`}
                                     accessibilityRole="radio"
                                     accessibilityState={{ selected: isSelected }}
                                     accessibilityLabel={`${item.code} ${sample}`.trim()}

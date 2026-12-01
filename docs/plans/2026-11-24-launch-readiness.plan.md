@@ -560,6 +560,36 @@ Ordenado por ganho/diff:
 
 **Aceite:** 8 fluxos verdes no `0082022511`; evidência = prints + logcat sem `FATAL`.
 
+### Resultado da execução (2026-12-01)
+
+Maestro **2.13.0** reinstalado (`~/.maestro/bin`); dev client 1.0.2/6 no device `0082022511` com Metro em `localhost:8081` + `adb reverse`.
+
+| Fluxo | Arquivo | Estado |
+|---|---|---|
+| 01 — smoke (home + "Criar Grupo") | `01-smoke.yaml` | ✅ verde |
+| 02 — criar grupo com moeda → despesa → excluir → excluir grupo | `02-group-expense.yaml` | ✅ verde (era o pendente) |
+| 03 — bloqueio de exclusão com acerto | `03-settlement-lock.yaml` | ✅ verde em 2026-11-24 (depende de grupo/estado manual) |
+| 04 — cadeado some ao limpar acertos | `04-clear-settlements.yaml` | ✅ verde em 2026-11-24 (depende de estado) |
+| 05 — troca de idioma en → es → pt | `05-language.yaml` | ✅ verde (novo) |
+| 06 — Ajuda → Política de Privacidade abre no Chrome | `06-privacy-link.yaml` | ✅ verde (novo) |
+| 07 — modo avião / outbox | — | ❌ falta |
+| 08 — aprovar/rejeitar membro `pending` | — | ❌ falta |
+
+**Correções no app para o fluxo 02:**
+
+| Causa | Correção |
+|---|---|
+| Botão criar não tinha `testID` | `testID="button-create-group"` |
+| Seletor de moeda só existia por texto e sem rótulo a11y | `testID="select-currency"` + `accessibilityRole="button"` + `accessibilityLabel` |
+| Lista de moedas fora da tela (virtualização) — "BRL" não existia na hierarquia | busca com `testID="input-currency-search"`; item com `testID="currency-<CODE>"` |
+| Teclado cobria o seletor e os botões | `hideKeyboard` nos passos certos |
+| Formulário abaixo da dobra quando há grupos | `scrollUntilVisible` antes dos toques |
+| `R$ 0,00` usa espaço inseparável (U+00A0) | asserção por regex (`R\$.*0,00`) |
+
+**Achados de UX (não corrigidos, precisam de aprovação visual):**
+- O FAB de engrenagem e o de ajuda **flutuam sobre o conteúdo** (cobrem o seletor de moeda na home e a seção "Convidar Pessoas" em Ajustes).
+- O teclado **cobre o formulário de criação** enquanto o usuário digita — agrava o mesmo problema já visto nos modais.
+
 ---
 
 ## Etapa 9 — Prontidão de loja
@@ -642,7 +672,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
-| 8 | 🟡 parcial | 2026-11-24 | Maestro instalado; fluxos 01, 03 e 04 verdes; fluxo 02 (criar grupo) pendente de ajuste no seletor de moeda |
+| 8 | 🟡 parcial | 2026-12-01 | Fluxos 01, 02, 03, 04, 05 e 06 verdes (02 destravado com testIDs e ajustes de teclado/scroll). Faltam: modo avião/outbox, membro pendente e TalkBack |
 | 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
 
 ---
