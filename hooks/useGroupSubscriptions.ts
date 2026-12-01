@@ -58,6 +58,25 @@ export function useGroupSubscriptions({
         [syncStatuses]
     );
 
+    // Snapshots stop arriving while offline, so without this the indicator
+    // would keep showing the last state (usually "synced") until reconnect.
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener((state) => {
+            const connected = state.isConnected ?? false;
+            if (connected === isOnlineRef.current) return;
+
+            isOnlineRef.current = connected;
+            groupMetaRef.current.forEach((meta, groupId) => {
+                updateSyncStatus(
+                    groupId,
+                    !connected ? 'offline' : meta?.hasPendingWrites ? 'pending' : 'synced'
+                );
+            });
+        });
+
+        return unsubscribe;
+    }, [isOnlineRef, updateSyncStatus]);
+
     const subscribeToGroup = useCallback((groupId: string, onUpdate: (group: Group | null) => void) => {
         if (!groupListeners.current.has(groupId)) {
             groupListeners.current.set(groupId, new Set());

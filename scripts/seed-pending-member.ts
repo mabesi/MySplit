@@ -12,7 +12,7 @@
  *   npx tsx scripts/seed-pending-member.ts --group <groupId> --name "Pendente A"
  *   npx tsx scripts/seed-pending-member.ts --group <groupId> --name "Pendente B" --token <convite>
  *
- * O `groupId` aparece no cabeçalho do grupo dentro do app (ID: ...).
+ * O `groupId` aparece em Ajustes do grupo, na linha com ícone de digital (toque para copiar).
  * Ferramenta de teste: cria uma conta anônima real no projeto e um pedido que
  * deve ser aprovado/rejeitado (e o grupo excluído) ao fim do fluxo.
  */

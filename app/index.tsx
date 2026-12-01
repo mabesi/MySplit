@@ -311,8 +311,18 @@ export default function HomeScreen() {
                                 />
                             </View>
 
-                            {/* Column 2: Flags (40%) */}
+                            {/* Column 2: Help + Flags */}
                             <View style={styles.flagsColumn}>
+                                <TouchableOpacity
+                                    style={styles.helpButton}
+                                    onPress={() => router.push('/help')}
+                                    testID="button-help"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={i18n.t('help')}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <Ionicons name="help-circle-outline" size={24} color="#94A3B8" />
+                                </TouchableOpacity>
                                 <View style={styles.languageSwitcher}>
                                     <TouchableOpacity
                                         style={[styles.langButton, locale === 'en' && styles.activeLang]}
@@ -358,8 +368,11 @@ export default function HomeScreen() {
                     {/* My Groups Section */}
                     {myGroups.length > 0 ? (
                         <View style={styles.section}>
-                            <View style={styles.sectionHeaderBox}>
-                                <Text style={styles.sectionTitle}>{i18n.t('myGroups')}</Text>
+                            <View style={styles.groupsHeader}>
+                                <Text style={styles.groupsTitle}>{i18n.t('myGroups')}</Text>
+                                <View style={styles.groupsCount}>
+                                    <Text style={styles.groupsCountText}>{myGroups.length}</Text>
+                                </View>
                             </View>
                             <View style={styles.groupsGrid}>
                                 {myGroups.map((groupId) => (
@@ -596,19 +609,6 @@ export default function HomeScreen() {
                 </ScrollView>
             </KeyboardAvoidingView>
 
-            {/* FAB - Help Button */}
-            <TouchableOpacity
-                style={styles.fab}
-                onPress={() => router.push('/help')}
-                activeOpacity={0.8}
-                accessibilityRole="button"
-                accessibilityLabel={i18n.t('help')}
-            >
-                <LinearGradient colors={['#35b288', '#22a699']} style={styles.fabGradient}>
-                    <Ionicons name="help-circle" size={40} color="white" />
-                </LinearGradient>
-            </TouchableOpacity>
-
             <CurrencyPicker
                 visible={showCurrencyPicker}
                 selected={currency}
@@ -646,9 +646,18 @@ const styles = StyleSheet.create({
         height: 70,
     },
     flagsColumn: {
-        flex: 0.35, // 35%
-        alignItems: 'center', // Centralized
+        flex: 0.35,
+        alignItems: 'flex-end',
         justifyContent: 'center',
+        gap: 8,
+    },
+    helpButton: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(30, 41, 59, 0.6)',
     },
     languageSwitcher: {
         flexDirection: 'row',
@@ -678,19 +687,36 @@ const styles = StyleSheet.create({
         marginBottom: 16,
     },
     sectionTitle: {
-        color: 'rgba(71, 243, 200, 0.84)',
+        color: '#F8FAFC',
         fontSize: 16,
         fontWeight: '600',
     },
-    sectionHeaderBox: {
-        borderWidth: 1,
-        borderColor: 'rgba(71, 243, 200, 0.3)',
+    groupsHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 12,
+        paddingHorizontal: 2,
+    },
+    groupsTitle: {
+        color: '#F8FAFC',
+        fontSize: 18,
+        fontWeight: '700',
+        letterSpacing: 0.2,
+    },
+    groupsCount: {
+        minWidth: 24,
+        height: 24,
+        paddingHorizontal: 7,
         borderRadius: 12,
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        alignSelf: 'center',
-        marginBottom: 16,
-        backgroundColor: 'rgba(71, 243, 200, 0.05)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(71, 243, 200, 0.14)',
+    },
+    groupsCountText: {
+        color: 'rgba(71, 243, 200, 0.95)',
+        fontSize: 12,
+        fontWeight: '700',
     },
     groupsGrid: {
         flexDirection: 'row',
@@ -941,23 +967,5 @@ const styles = StyleSheet.create({
         color: '#94A3B8',
         fontSize: 12,
         fontWeight: '500',
-    },
-    fab: {
-        position: 'absolute',
-        bottom: 60,
-        right: 24,
-        borderRadius: 28,
-        elevation: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-    },
-    fabGradient: {
-        width: 50,
-        height: 50,
-        borderRadius: 28,
-        justifyContent: 'center',
-        alignItems: 'center',
     },
 });

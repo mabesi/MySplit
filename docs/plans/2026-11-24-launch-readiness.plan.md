@@ -636,7 +636,7 @@ maestro test .maestro/05c-offline-sync.yaml
 
 # membro pendente (precisa de uma segunda conta; o app tem uma sessão por instalação)
 maestro test .maestro/07a-create-group.yaml
-# pegue o id no cabeçalho do grupo (ID: ...)
+# copie o id em Ajustes → ID (ou no log do Metro: [CreateGroup])
 npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente A"
 npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente B"
 maestro test .maestro/07b-pending-members.yaml
@@ -759,6 +759,35 @@ caber na largura reduzida.
 **Deploy:** regras publicadas em `mysplit-c5132` em 2026-12-01
 (`firebase deploy --only firestore:rules`, "compiled successfully" / "released").
 O ramo `memberExpenseEdit` e o `noSettlementEdit` estão ativos em produção.
+
+---
+
+## Revisão de design e ajustes de UX (2026-12-01)
+
+Critique nativo registrado em `.impeccable/critique/2026-12-01T22-32-12Z__app.md`
+(26/40 → "Aceitável"; metodologia: revisão de design sem detector, plataforma nativa).
+Aplicado nesta rodada, na ordem escolhida (layout primeiro):
+
+| Item | Antes | Depois |
+|---|---|---|
+| Ajuda na home | FAB flutuante cobrindo o formulário e a doação | ícone no cabeçalho, acima dos idiomas |
+| Cabeçalho da home | "Meus Grupos" num pill que parecia botão | título de seção + contador de grupos |
+| Saldos | dois valores iguais, direção só pela cor | `+R$ / −R$` + "a receber" / "a pagar" + rótulo acessível |
+| Lista de despesas | linhas repetidas, data de 10px em cada linha | agrupamento por dia com subtotal no cabeçalho |
+| Estado vazio de despesas | texto cinza | ícone + botão "Adicionar despesa" |
+| Modal de despesa/membro | teclado cobria Salvar/Cancelar | modal reduz com o teclado (`height` no Android) e rodapé fixo, corpo rolável |
+| Indicador de sync | check verde (parecia "confirmado"), parado offline | nuvem (`cloud-done`/`cloud-sync`/`cloud-off`) e recálculo ao perder/voltar conexão |
+| ID do grupo | no cabeçalho da tela do grupo | em Ajustes, com toque para copiar (suporte/E2E) |
+| Tela de doação | título duplicado, texto centralizado, voltar circular | título único, texto alinhado à esquerda (~520px), voltar padrão |
+| Ícones de editar/excluir | 16px | 18px |
+| Campo de data | parecia input de texto | ícone de calendário + rótulo acessível |
+
+**Adiado (fora do escopo desta rodada):** busca/ordenação de despesas, detalhe por
+membro, CTA no estado vazio de convites e troca das bandeiras por chips compactos.
+
+**Verificado no device:** home (cabeçalho e contador), grupo (dias e subtotais),
+saldos com sinais, Ajustes com ID, modal com teclado aberto mostrando Salvar,
+doação. Fluxos 01, 02 e 06 verdes depois das mudanças.
 
 ---
 

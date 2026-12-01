@@ -61,7 +61,7 @@ export default function DonateScreen() {
                 >
                     <Ionicons name="arrow-back" size={24} color="#F8FAFC" />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>{i18n.t('supportDev')}</Text>
+                <Text style={styles.headerTitle}>{i18n.t('donate')}</Text>
                 <View style={{ width: 40 }} />
             </View>
 
@@ -131,9 +131,7 @@ const styles = StyleSheet.create({
         paddingVertical: 12,
     },
     backButton: {
-        padding: 8,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+        padding: 4,
     },
     headerTitle: {
         fontSize: 18,
@@ -142,7 +140,7 @@ const styles = StyleSheet.create({
     },
     content: {
         flex: 1,
-        alignItems: 'center',
+        alignItems: 'stretch',
         justifyContent: 'center',
         padding: 24,
     },
@@ -151,6 +149,7 @@ const styles = StyleSheet.create({
         padding: 20,
         borderRadius: 100,
         backgroundColor: 'rgba(244, 63, 94, 0.1)',
+        alignSelf: 'center',
     },
     title: {
         fontSize: 24,
@@ -162,9 +161,12 @@ const styles = StyleSheet.create({
     message: {
         fontSize: 15,
         color: '#94A3B8',
-        textAlign: 'center',
+        textAlign: 'left',
         marginBottom: 24,
         lineHeight: 22,
+        width: '100%',
+        maxWidth: 520,
+        alignSelf: 'center',
     },
     donateButton: {
         width: '100%',

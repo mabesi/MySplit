@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, TextInput, Modal, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, TextInput, Modal, Alert, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { useGroup } from '../../context/GroupContext';
 import { Ionicons } from '@expo/vector-icons';
@@ -236,8 +236,12 @@ export default function MembersScreen() {
                 transparent
                 onRequestClose={() => setShowAddMember(false)}
             >
-                <View style={styles.modalOverlay}>
+                <KeyboardAvoidingView
+                    style={styles.modalOverlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
                     <View style={styles.modalContent} accessibilityViewIsModal>
+                        <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                         <Text style={styles.modalTitle}>{i18n.t('addMember')}</Text>
                         <TextInput
                             style={styles.input}
@@ -250,6 +254,7 @@ export default function MembersScreen() {
                             onChangeText={setNewMemberName}
                             maxLength={16}
                         />
+                        </ScrollView>
                         <View style={styles.modalButtons}>
                             <TouchableOpacity style={styles.cancelButton} onPress={() => setShowAddMember(false)}>
                                 <Text style={styles.cancelButtonText}>{i18n.t('cancel')}</Text>
@@ -270,7 +275,7 @@ export default function MembersScreen() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </ScreenWrapper>
     );
@@ -323,7 +328,8 @@ const styles = StyleSheet.create({
         shadowRadius: 4,
     },
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 16 },
-    modalContent: { backgroundColor: '#1E293B', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#334155' },
+    modalContent: { backgroundColor: '#1E293B', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#334155', maxHeight: '85%', width: '100%' },
+    modalScroll: { flexGrow: 0, flexShrink: 1 },
     modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#F8FAFC' },
     input: { backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 12, padding: 14, marginBottom: 14, fontSize: 15, color: '#F8FAFC' },
     modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },

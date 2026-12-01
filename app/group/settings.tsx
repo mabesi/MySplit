@@ -67,6 +67,8 @@ export default function SettingsScreen() {
     const [invites, setInvites] = useState<Invite[]>([]);
     const [copiedToken, setCopiedToken] = useState<string | null>(null);
     const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [copiedGroupId, setCopiedGroupId] = useState(false);
+    const groupIdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [inviteTtlHours, setInviteTtlHours] = useState<number>(DEFAULT_INVITE_TTL_HOURS);
     const [inviteMaxUses, setInviteMaxUses] = useState<number>(DEFAULT_INVITE_MAX_USES);
     const [inviteBusy, setInviteBusy] = useState(false);
@@ -111,6 +113,7 @@ export default function SettingsScreen() {
     useEffect(() => () => {
         if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
         if (copyTimer.current) clearTimeout(copyTimer.current);
+        if (groupIdTimer.current) clearTimeout(groupIdTimer.current);
     }, []);
 
     // Only open the native share sheet after the notice has been rendered and
@@ -288,6 +291,23 @@ export default function SettingsScreen() {
         await createInviteNow();
     };
 
+    const handleCopyGroupId = async () => {
+        if (!currentGroup) return;
+
+        try {
+            await Clipboard.setStringAsync(currentGroup.id);
+            setCopiedGroupId(true);
+
+            if (groupIdTimer.current) clearTimeout(groupIdTimer.current);
+            groupIdTimer.current = setTimeout(() => {
+                groupIdTimer.current = null;
+                setCopiedGroupId(false);
+            }, 2000);
+        } catch (error) {
+            logger.error('Error copying group id:', error);
+        }
+    };
+
     const handleCopyInvite = async (token: string) => {
         try {
             // Copy the clickable link; the token stays visible for manual use.
@@ -463,6 +483,28 @@ export default function SettingsScreen() {
                                 </TouchableOpacity>
                             </>
                         )}
+
+                        <View style={styles.divider} />
+
+                        <TouchableOpacity
+                            style={styles.menuItem}
+                            onPress={handleCopyGroupId}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${i18n.t('copyGroupId')}: ${currentGroup.id}`}
+                        >
+                            <View style={styles.menuIcon}>
+                                <Ionicons name="finger-print-outline" size={20} color="#64748B" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.menuText}>{i18n.t('groupIdLabel')}</Text>
+                                <Text style={styles.groupIdValue} numberOfLines={1}>{currentGroup.id}</Text>
+                            </View>
+                            <Ionicons
+                                name={copiedGroupId ? 'checkmark-circle-outline' : 'copy-outline'}
+                                size={20}
+                                color={copiedGroupId ? '#35b288' : '#64748B'}
+                            />
+                        </TouchableOpacity>
                     </View>
                 </View>
 
@@ -711,6 +753,7 @@ const styles = StyleSheet.create({
     inviteItem: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 12, marginTop: 12, borderTopWidth: 1, borderTopColor: '#334155' },
     inviteToken: { color: '#F8FAFC', fontSize: 14, fontVariant: ['tabular-nums'] },
     inviteMeta: { color: '#94A3B8', fontSize: 12, marginTop: 2 },
+    groupIdValue: { color: '#94A3B8', fontSize: 12, marginTop: 2, fontVariant: ['tabular-nums'] },
     subsectionTitle: { color: '#94A3B8', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 16, marginBottom: 4 },
     inviteCopyArea: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     inviteMetaCopied: { color: '#35B288' },

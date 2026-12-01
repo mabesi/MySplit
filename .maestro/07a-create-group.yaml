@@ -4,7 +4,7 @@ appId: com.mabesi.mysplit
 # Depois deste fluxo, crie dois pedidos pendentes com:
 #   npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente A"
 #   npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente B"
-# O <id> aparece no cabeçalho do grupo e no log do Metro:
+# O <id> aparece em Ajustes → ID (toque para copiar) e no log do Metro:
 #   grep '\[CreateGroup\] Created group' <log do metro> | tail -1
 - openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
 - extendedWaitUntil:

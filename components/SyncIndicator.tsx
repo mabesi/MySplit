@@ -18,13 +18,13 @@ export const SyncIndicator: React.FC<SyncIndicatorProps> = ({
     const config = {
         synced: {
             color: '#10B981', // green
-            icon: 'check-circle' as const,
+            icon: 'cloud-done' as const,
             text: i18n.t('synced'),
             label: '●'
         },
         pending: {
             color: '#F59E0B', // amber
-            icon: 'sync' as const,
+            icon: 'cloud-sync' as const,
             text: i18n.t('syncing'),
             label: '⟳'
         },

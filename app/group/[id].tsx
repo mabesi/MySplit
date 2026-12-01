@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, Modal, TextInput, ScrollView, Alert, Image } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, SectionList, TouchableOpacity, StyleSheet, Modal, TextInput, ScrollView, Alert, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useGroup } from '../../context/GroupContext';
 import { calculateBalances, Balance, Transaction } from '../../utils/splitLogic';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Clipboard from 'expo-clipboard';
 import i18n from '../../i18n/translations';
 import { ScreenWrapper } from '../../components/ScreenWrapper';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -73,6 +72,33 @@ export default function GroupDetails() {
 
     const currency = currentGroup ? normalizeCurrency(currentGroup.currency) : 'BRL';
     const hasCurrency = !!currentGroup?.currency;
+
+    type ExpenseSection = { title: string; total: number; data: Expense[] };
+
+    // Expenses grouped by the calendar day shown to the user, newest day first,
+    // with the day's non-settlement subtotal in the header.
+    const expenseSections = useMemo<ExpenseSection[]>(() => {
+        if (!currentGroup) return [];
+
+        const days = new Map<string, { dayKey: string; total: number; data: Expense[] }>();
+        for (const expense of currentGroup.expenses) {
+            const dayKey = expenseDisplayDate(expense);
+            const bucket = days.get(dayKey) ?? { dayKey, total: 0, data: [] };
+            bucket.data.push(expense);
+            if (!isSettlement(expense)) {
+                bucket.total += toMinorUnits(expense.amount, currency);
+            }
+            days.set(dayKey, bucket);
+        }
+
+        return [...days.values()]
+            .sort((a, b) => b.dayKey.localeCompare(a.dayKey))
+            .map((bucket) => ({
+                title: formatDateString(bucket.dayKey, i18n.locale),
+                total: bucket.total,
+                data: bucket.data.slice().reverse()
+            }));
+    }, [currentGroup, currency]);
 
     // Renova o TTL de inatividade no máximo uma vez por janela de 28 dias.
     // Depende do id carregado: no primeiro render o grupo ainda não está no
@@ -328,6 +354,31 @@ export default function GroupDetails() {
         setEditingExpense(null);
     };
 
+    const handleAddExpensePress = () => {
+        setIsFabExpanded(false);
+
+        if (!hasCurrency) {
+            if (currentGroup?.ownerId === userId) {
+                Alert.alert(
+                    i18n.t('currency'),
+                    i18n.t('setCurrencyFirst'),
+                    [
+                        { text: i18n.t('cancel'), style: 'cancel' },
+                        {
+                            text: i18n.t('groupSettings'),
+                            onPress: () => router.push('/group/settings')
+                        }
+                    ]
+                );
+            } else {
+                Alert.alert(i18n.t('currency'), i18n.t('currencyOwnerSet'));
+            }
+            return;
+        }
+
+        openAddExpense();
+    };
+
     const handleAddMember = async () => {
         if (savingMemberRef.current) return;
 
@@ -425,19 +476,6 @@ export default function GroupDetails() {
                 </TouchableOpacity>
                 <View style={styles.headerContent}>
                     <Text style={styles.headerTitle}>{currentGroup.name}</Text>
-                    <TouchableOpacity
-                        onPress={async () => {
-                            await Clipboard.setStringAsync(currentGroup.id);
-                            Alert.alert(i18n.t('copied'), i18n.t('groupIdCopied'));
-                        }}
-                        style={styles.idContainer}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${i18n.t('copyGroupId')}: ${currentGroup.id}`}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                        <Text style={styles.headerId}>{i18n.t('groupIdLabel')}: {currentGroup.id}</Text>
-                        <Ionicons name="copy-outline" size={12} color="#6366F1" style={{ marginLeft: 4 }} />
-                    </TouchableOpacity>
                 </View>
                 <View style={styles.headerActions}>
                     <SyncIndicator status={syncStatus} variant="icon" size="medium" />
@@ -510,9 +548,10 @@ export default function GroupDetails() {
             {/* ... (Content) ... */}
             <View style={styles.contentContainer}>
                 {activeTab === 'expenses' ? (
-                    <FlatList
-                        data={currentGroup.expenses.slice().reverse()} // Newest first
+                    <SectionList<Expense, ExpenseSection>
+                        sections={expenseSections}
                         keyExtractor={item => item.id}
+                        stickySectionHeadersEnabled={false}
                         renderItem={({ item }) => {
                             const settlement = isSettlement(item);
                             const displayTitle = settlement ? i18n.t('settlement') : item.title;
@@ -538,9 +577,6 @@ export default function GroupDetails() {
                                         <Text style={[styles.expenseAmount, settlement && styles.settlementAmount]}>
                                             {formatCurrencyAmount(item.amount, currency, i18n.locale)}
                                         </Text>
-                                        <Text style={styles.expenseDate}>
-                                            {formatDateString(expenseDisplayDate(item), i18n.locale)}
-                                        </Text>
                                     </View>
                                     {/* Editing follows the same policy as deleting: creator or
                                         owner, and only while no later settlement exists. */}
@@ -553,7 +589,7 @@ export default function GroupDetails() {
                                             accessibilityLabel={`${i18n.t('editExpense')}: ${item.title}`}
                                             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                         >
-                                            <Ionicons name="pencil-outline" size={16} color="#818CF8" />
+                                            <Ionicons name="pencil-outline" size={18} color="#818CF8" />
                                         </TouchableOpacity>
                                     )}
 
@@ -590,7 +626,7 @@ export default function GroupDetails() {
                                                     accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
                                                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                                                 >
-                                                    <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                                                    <Ionicons name="trash-outline" size={18} color="#EF4444" />
                                                 </TouchableOpacity>
                                             );
                                         }
@@ -604,7 +640,7 @@ export default function GroupDetails() {
                                                     accessibilityLabel={i18n.t('deleteBlockedSettled')}
                                                     testID={`delete-blocked-${item.id}`}
                                                 >
-                                                    <Ionicons name="lock-closed-outline" size={16} color="#64748B" />
+                                                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" />
                                                 </View>
                                             );
                                         }
@@ -618,7 +654,7 @@ export default function GroupDetails() {
                                                     accessibilityLabel={i18n.t('deleteBlockedSettlementOwner')}
                                                     testID={`delete-blocked-${item.id}`}
                                                 >
-                                                    <Ionicons name="lock-closed-outline" size={16} color="#64748B" />
+                                                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" />
                                                 </View>
                                             );
                                         }
@@ -628,7 +664,33 @@ export default function GroupDetails() {
                                 </View>
                             );
                         }}
-                        ListEmptyComponent={<Text style={styles.emptyText}>{i18n.t('noExpenses')}</Text>}
+                        renderSectionHeader={({ section }) => (
+                            <View style={styles.dayHeader}>
+                                <Text style={styles.dayTitle}>{section.title}</Text>
+                                {section.total > 0 && (
+                                    <Text style={styles.dayTotal}>
+                                        {formatCurrencyMinor(section.total, currency, i18n.locale)}
+                                    </Text>
+                                )}
+                            </View>
+                        )}
+                        ListEmptyComponent={
+                            <View style={styles.emptyState}>
+                                <Ionicons name="receipt-outline" size={36} color="#475569" />
+                                <Text style={styles.emptyText}>{i18n.t('noExpenses')}</Text>
+                                {isActiveMember && (
+                                    <TouchableOpacity
+                                        style={styles.emptyAction}
+                                        onPress={handleAddExpensePress}
+                                        accessibilityRole="button"
+                                        accessibilityLabel={i18n.t('addExpense')}
+                                    >
+                                        <Ionicons name="add" size={16} color="#0F172A" />
+                                        <Text style={styles.emptyActionText}>{i18n.t('addExpense')}</Text>
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        }
                         contentContainerStyle={styles.listContent}
                         showsVerticalScrollIndicator={false}
                     />
@@ -638,14 +700,32 @@ export default function GroupDetails() {
                         {balances.length === 0 ? (
                             <Text style={styles.emptyText}>{i18n.t('noMembers')}</Text>
                         ) : (
-                            balances.map(b => (
-                                <View key={b.memberId} style={styles.balanceItem}>
-                                    <Text style={styles.memberName}>{b.memberName}</Text>
-                                    <Text style={[styles.balanceAmount, b.balance >= 0 ? styles.positive : styles.negative]}>
-                                        {formatCurrencyAmount(Math.abs(b.balance), currency, i18n.locale)}
-                                    </Text>
-                                </View>
-                            ))
+                            balances.map(b => {
+                                const isZero = Math.abs(b.balance) < 0.005;
+                                const hint = isZero
+                                    ? null
+                                    : b.balance > 0
+                                        ? i18n.t('toReceive')
+                                        : i18n.t('toPay');
+                                const sign = isZero ? '' : b.balance > 0 ? '+' : '−';
+
+                                return (
+                                    <View
+                                        key={b.memberId}
+                                        style={styles.balanceItem}
+                                        accessible
+                                        accessibilityLabel={`${b.memberName}, ${hint ?? i18n.t('allSettled')}, ${formatCurrencyAmount(Math.abs(b.balance), currency, i18n.locale)}`}
+                                    >
+                                        <View style={styles.balanceInfo}>
+                                            <Text style={styles.memberName}>{b.memberName}</Text>
+                                            {hint && <Text style={styles.balanceHint}>{hint}</Text>}
+                                        </View>
+                                        <Text style={[styles.balanceAmount, b.balance >= 0 ? styles.positive : styles.negative]}>
+                                            {sign}{formatCurrencyAmount(Math.abs(b.balance), currency, i18n.locale)}
+                                        </Text>
+                                    </View>
+                                );
+                            })
                         )}
 
                         <Text style={[styles.sectionTitle, { marginTop: 20 }]}>{i18n.t('howToSettle')}</Text>
@@ -703,30 +783,7 @@ export default function GroupDetails() {
                             accessibilityRole="button"
                             accessibilityLabel={i18n.t('addExpense')}
                             testID="fab-add-expense"
-                            onPress={() => {
-                                setIsFabExpanded(false);
-
-                                if (!hasCurrency) {
-                                    if (currentGroup.ownerId === userId) {
-                                        Alert.alert(
-                                            i18n.t('currency'),
-                                            i18n.t('setCurrencyFirst'),
-                                            [
-                                                { text: i18n.t('cancel'), style: 'cancel' },
-                                                {
-                                                    text: i18n.t('groupSettings'),
-                                                    onPress: () => router.push('/group/settings')
-                                                }
-                                            ]
-                                        );
-                                    } else {
-                                        Alert.alert(i18n.t('currency'), i18n.t('currencyOwnerSet'));
-                                    }
-                                    return;
-                                }
-
-                                openAddExpense();
-                            }}
+                            onPress={handleAddExpensePress}
                         >
                             <Ionicons name="receipt-outline" size={24} color="white" />
                         </TouchableOpacity>
@@ -758,8 +815,16 @@ export default function GroupDetails() {
                 transparent
                 onRequestClose={closeExpenseModal}
             >
-                <View style={styles.modalOverlay}>
+                <KeyboardAvoidingView
+                    style={styles.modalOverlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
                     <View style={styles.modalContent} accessibilityViewIsModal>
+                        <ScrollView
+                            style={styles.modalScroll}
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator={false}
+                        >
                         <Text style={styles.modalTitle}>{editingExpense ? i18n.t('editExpense') : i18n.t('addExpense')}</Text>
                         <TextInput
                             style={styles.input}
@@ -789,12 +854,13 @@ export default function GroupDetails() {
 
                         <Text style={styles.label}>{i18n.t('date')}</Text>
                         <TouchableOpacity
-                            style={styles.input}
+                            style={[styles.input, styles.dateField]}
                             onPress={() => setShowDatePicker(true)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${i18n.t('date')}: ${formatDateString(expenseDate, i18n.locale)}`}
                         >
-                            <Text style={{ color: '#F8FAFC', paddingVertical: 4 }}>
-                                {formatDateString(expenseDate, i18n.locale)}
-                            </Text>
+                            <Text style={styles.dateText}>{formatDateString(expenseDate, i18n.locale)}</Text>
+                            <Ionicons name="calendar-outline" size={18} color="#94A3B8" />
                         </TouchableOpacity>
                         {showDatePicker && (
                             <DateTimePicker
@@ -844,6 +910,7 @@ export default function GroupDetails() {
                             ))}
                         </View>
 
+                        </ScrollView>
                         <View style={styles.modalButtons}>
                             <TouchableOpacity style={styles.cancelButton} onPress={closeExpenseModal}>
                                 <Text style={styles.cancelButtonText}>{i18n.t('cancel')}</Text>
@@ -864,7 +931,7 @@ export default function GroupDetails() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
 
             {/* ... (Add Member Modal) ... */}
@@ -874,8 +941,16 @@ export default function GroupDetails() {
                 transparent
                 onRequestClose={() => setShowAddMember(false)}
             >
-                <View style={styles.modalOverlay}>
+                <KeyboardAvoidingView
+                    style={styles.modalOverlay}
+                    behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                >
                     <View style={styles.modalContent} accessibilityViewIsModal>
+                        <ScrollView
+                            style={styles.modalScroll}
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator={false}
+                        >
                         <Text style={styles.modalTitle}>{i18n.t('addMember')}</Text>
                         <TextInput
                             style={styles.input}
@@ -885,6 +960,7 @@ export default function GroupDetails() {
                             onChangeText={setNewMemberName}
                             maxLength={16}
                         />
+                        </ScrollView>
                         <View style={styles.modalButtons}>
                             <TouchableOpacity style={styles.cancelButton} onPress={() => setShowAddMember(false)}>
                                 <Text style={styles.cancelButtonText}>{i18n.t('cancel')}</Text>
@@ -905,7 +981,7 @@ export default function GroupDetails() {
                             </TouchableOpacity>
                         </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
 
             {/* Settings Modal Removed */}
@@ -927,8 +1003,6 @@ const styles = StyleSheet.create({
     backButton: { padding: 4 },
     headerContent: { alignItems: 'center' },
     headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#F8FAFC' },
-    idContainer: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-    headerId: { fontSize: 11, color: '#94A3B8' },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     settingsButton: { padding: 4 },
     groupInfoContainer: {
@@ -979,6 +1053,12 @@ const styles = StyleSheet.create({
     contentContainer: { flex: 1 },
     listContent: { paddingHorizontal: 16, paddingBottom: 100 },
     scrollContent: { paddingHorizontal: 16 },
+    dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10, paddingBottom: 6 },
+    dayTitle: { color: '#94A3B8', fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 },
+    dayTotal: { color: '#94A3B8', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+    emptyState: { alignItems: 'center', marginTop: 36, gap: 12 },
+    emptyAction: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#35b288', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12 },
+    emptyActionText: { color: '#0F172A', fontWeight: '700', fontSize: 14 },
     expenseItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E293B', padding: 12, borderRadius: 14, marginBottom: 10, borderWidth: 1, borderColor: '#334155' },
     settlementItem: { backgroundColor: 'rgba(53, 178, 136, 0.1)', borderColor: 'rgba(53, 178, 136, 0.2)' },
     expenseIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#334155', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
@@ -993,6 +1073,8 @@ const styles = StyleSheet.create({
     deleteButton: { marginLeft: 10, padding: 6 },
     settlementAmount: { color: '#35b288' },
     emptyText: { textAlign: 'center', color: '#94A3B8', marginTop: 20 },
+    balanceInfo: { flex: 1 },
+    balanceHint: { color: '#94A3B8', fontSize: 11, marginTop: 2 },
     balanceItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderColor: '#334155' },
     memberName: { fontSize: 15, color: '#E2E8F0', fontWeight: '500' },
     balanceAmount: { fontSize: 15, fontWeight: 'bold' },
@@ -1010,9 +1092,12 @@ const styles = StyleSheet.create({
     fabContainer: { position: 'absolute', bottom: 60, right: 16, alignItems: 'center' },
     fab: { width: 52, height: 52, borderRadius: 26, justifyContent: 'center', alignItems: 'center', elevation: 5, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 4, overflow: 'hidden' },
     modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.8)', justifyContent: 'center', padding: 16 },
-    modalContent: { backgroundColor: '#1E293B', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#334155' },
+    modalContent: { backgroundColor: '#1E293B', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#334155', maxHeight: '85%', width: '100%' },
+    modalScroll: { flexGrow: 0, flexShrink: 1 },
     modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 20, textAlign: 'center', color: '#F8FAFC' },
     input: { backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 12, padding: 14, marginBottom: 14, fontSize: 15, color: '#F8FAFC' },
+    dateField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    dateText: { color: '#F8FAFC', paddingVertical: 4 },
     label: { fontSize: 13, fontWeight: '600', color: '#94A3B8', marginBottom: 10 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 },
     chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 18, backgroundColor: '#334155', marginRight: 8, marginBottom: 8, borderWidth: 1, borderColor: '#475569' },
