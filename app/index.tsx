@@ -666,18 +666,22 @@ const styles = StyleSheet.create({
         gap: 10,
     },
     headerActionButton: {
-        width: 38,
         height: 38,
         borderRadius: 19,
         alignItems: 'center',
         justifyContent: 'center',
         flexDirection: 'row',
-        gap: 3,
+        gap: 4,
     },
     helpButton: {
+        width: 38,
         backgroundColor: 'rgba(53, 178, 136, 0.18)',
     },
     languageButton: {
+        // Pill: the flag emoji is wider than its font size, so a fixed circle
+        // let it bleed out. Padding keeps the glyph inside the background.
+        minWidth: 38,
+        paddingHorizontal: 10,
         backgroundColor: 'rgba(30, 41, 59, 0.85)',
         borderWidth: 1,
         borderColor: 'rgba(148, 163, 184, 0.25)',
