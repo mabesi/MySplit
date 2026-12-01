@@ -51,6 +51,9 @@ service-account*.json
 # Local knowledge graph output (graphify)
 graphify-out/
 
+# Impeccable critique snapshots (local history)
+.impeccable/
+
 # Test coverage output
 coverage/
 
