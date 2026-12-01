@@ -792,6 +792,33 @@ doação. Fluxos 01, 02 e 06 verdes depois das mudanças.
 
 ---
 
+### Revisão da Ajuda (2026-12-01)
+
+A Ajuda foi escrita antes da edição de despesas, do link de convite e do uso
+offline. Auditoria de cobertura contra o app atual:
+
+| Funcionalidade | Tópico | Estado |
+|---|---|---|
+| Criar grupo + moeda | Começar um Novo Grupo | ok |
+| Entrar por link/código + aprovação | Entrar em um Grupo Existente | atualizado (era "peça o ID") |
+| Membros: aprovar/rejeitar, adicionar manual, remover | Gerenciar Membros | ampliado (membro manual e dono imutável) |
+| Moeda e não conversão | Moeda do Grupo | ok |
+| Adicionar despesa | Registrar Despesas | ok |
+| Editar e excluir com acertos | Editar ou Excluir Despesas | **novo** |
+| Saldos com sinal e rótulo | Conferir Saldos | atualizado (não é só cor) |
+| Quitar e regras do acerto | Quitar Dívidas | atualizado (botão Quitar; acerto imutável) |
+| Convite: criar, compartilhar, validade/usos, revogar | Convidar Amigos | ampliado (convites ativos) |
+| Offline e indicador de sincronização | Usar Offline | **novo** |
+| Imagem do grupo | Imagem do Grupo | ok |
+| Sair (saldo zero) e excluir (dono) | Sair ou Excluir o Grupo | **novo** |
+| Versão/loja/idioma | Informações do Aplicativo | ok (idioma é o botão do cabeçalho) |
+| Privacidade | link no fim da Ajuda | ok |
+
+Textos nos três idiomas (169 → 175 chaves por locale), verificado no device com
+o accordion aberto.
+
+---
+
 ## Ordem de execução e dependências
 
 ```

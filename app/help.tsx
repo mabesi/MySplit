@@ -69,6 +69,12 @@ export default function HelpScreen() {
             content: i18n.t('helpAddExpenseContent')
         },
         {
+            id: 'editExpense',
+            icon: 'create-outline',
+            title: i18n.t('helpEditExpenseTitle'),
+            content: i18n.t('helpEditExpenseContent')
+        },
+        {
             id: 'viewBalances',
             icon: 'analytics-outline',
             title: i18n.t('helpViewBalancesTitle'),
@@ -87,10 +93,22 @@ export default function HelpScreen() {
             content: i18n.t('helpShareGroupContent')
         },
         {
+            id: 'offline',
+            icon: 'cloud-offline-outline',
+            title: i18n.t('helpOfflineTitle'),
+            content: i18n.t('helpOfflineContent')
+        },
+        {
             id: 'groupImage',
             icon: 'image-outline',
             title: i18n.t('helpGroupImageTitle'),
             content: i18n.t('helpGroupImageContent')
+        },
+        {
+            id: 'leaveGroup',
+            icon: 'exit-outline',
+            title: i18n.t('helpLeaveGroupTitle'),
+            content: i18n.t('helpLeaveGroupContent')
         },
         {
             id: 'appInfo',
