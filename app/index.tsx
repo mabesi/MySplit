@@ -434,20 +434,36 @@ export default function HomeScreen() {
                             <View style={styles.formContent}>
                                 {activeTab === 'create' ? (
                                     <>
+                                        <View style={styles.inputContainer}>
+                                            <Ionicons name="people-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+                                            <TextInput
+                                                style={styles.input}
+                                                placeholder={i18n.t('groupNamePlaceholder')}
+                                                placeholderTextColor="#64748B"
+                                                value={name}
+                                                onChangeText={setName}
+                                                maxLength={16}
+                                                testID="input-group-name"
+                                                accessibilityLabel={i18n.t('groupNamePlaceholder')}
+                                                textContentType="organizationName"
+                                                returnKeyType="next"
+                                            />
+                                        </View>
                                         <View style={styles.inlineFields}>
                                             <View style={[styles.inputContainer, styles.inlineField]}>
-                                                <Ionicons name="people-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+                                                <Ionicons name="person-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
                                                 <TextInput
                                                     style={styles.input}
-                                                    placeholder={i18n.t('groupNamePlaceholder')}
+                                                    placeholder={i18n.t('yourNamePlaceholder')}
                                                     placeholderTextColor="#64748B"
-                                                    value={name}
-                                                    onChangeText={setName}
+                                                    value={userName}
+                                                    onChangeText={setUserName}
                                                     maxLength={16}
-                                                    testID="input-group-name"
-                                                    accessibilityLabel={i18n.t('groupNamePlaceholder')}
-                                                    textContentType="organizationName"
-                                                    returnKeyType="next"
+                                                    testID="input-your-name"
+                                                    accessibilityLabel={i18n.t('yourNamePlaceholder')}
+                                                    textContentType="name"
+                                                    autoComplete="name"
+                                                    returnKeyType="done"
                                                 />
                                             </View>
                                             <TouchableOpacity
@@ -470,22 +486,6 @@ export default function HomeScreen() {
                                                 </Text>
                                                 <Ionicons name="chevron-forward" size={18} color="#64748B" style={styles.currencyChevron} />
                                             </TouchableOpacity>
-                                        </View>
-                                        <View style={styles.inputContainer}>
-                                            <Ionicons name="person-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
-                                            <TextInput
-                                                style={styles.input}
-                                                placeholder={i18n.t('yourNamePlaceholder')}
-                                                placeholderTextColor="#64748B"
-                                                value={userName}
-                                                onChangeText={setUserName}
-                                                maxLength={16}
-                                                testID="input-your-name"
-                                                accessibilityLabel={i18n.t('yourNamePlaceholder')}
-                                                textContentType="name"
-                                                autoComplete="name"
-                                                returnKeyType="done"
-                                            />
                                         </View>
                                         <TouchableOpacity
                                             style={[styles.button, isLoading && { opacity: 0.7 }]}
