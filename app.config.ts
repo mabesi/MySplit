@@ -14,7 +14,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     android: {
         package: "com.mabesi.mysplit",
-        versionCode: 6,
+        // versionCode é gerenciado pelo EAS (appVersionSource: remote);
+        // deixar aqui gera aviso e um valor que não corresponde ao build.
         // Permissões que nenhuma biblioteca precisa neste app. Sem isso o
         // AndroidManifest herda RECORD_AUDIO/SYSTEM_ALERT_WINDOW de builds
         // antigos e a ficha da Play Store (Data Safety) pede justificativa.

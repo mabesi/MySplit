@@ -26,8 +26,9 @@ npx eas-cli build --platform android --profile production
 
 - Perfil `production`: `buildType: app-bundle`, `autoIncrement: true`,
   `appVersionSource: remote` (o EAS decide o próximo `versionCode`).
-- O app está em `versionName 1.0.2`; o primeiro build de produção deve sair
-  com `versionCode >= 6`.
+- O app está em `versionName 1.0.2`. O `versionCode` remoto do EAS está em 7,
+  então o próximo build sai com **8** (o EAS incrementa). `versionCode` não
+  fica mais no `app.config.ts` (era ignorado e gerava aviso).
 - O build gera um AAB assinado com a **upload key** do EAS; o Google re-assina
   com a **Play App Signing key**.
 
@@ -104,6 +105,21 @@ A ficha já está preenchida; confira apenas os pontos afetados por esta versão
       dados de exemplo, nunca reais.
 - [ ] Descrição: mencionar edição de despesas e convite por link, se quiser.
 - [ ] Nome, ícone, feature graphic, categoria e país já estão definidos.
+
+## 4.1 Conferências no AAB (antes de publicar)
+
+```bash
+# ID do AdMob realmente embutido (público, não é segredo)
+unzip -p build.aab base/manifest/AndroidManifest.xml | strings | grep -i "admob\|APPLICATION_ID"
+# Permissões que não devem existir
+unzip -p build.aab base/manifest/AndroidManifest.xml | strings | grep -E "RECORD_AUDIO|SYSTEM_ALERT_WINDOW" || echo "permissões limpas"
+```
+
+- Se `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` não estiver no build, o app usa o ID de
+  teste do Google — confira o meta-data acima.
+- `appconfig.json` (`realAds`) decide se o anúncio aparece. Hoje
+  `https://apps.mabesi.dev/appconfig.json` tem `realAds: false` para o MySplit,
+  então a tela de doação **não mostra** o botão de anúncio.
 
 ## 5. Release de produção
 
