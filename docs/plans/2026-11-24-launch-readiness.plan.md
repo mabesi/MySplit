@@ -1036,6 +1036,13 @@ Recomendação: **16 bytes / 22 caracteres**. É menor que os 26 atuais, cabe no
   passa por `extractJoinTarget` antes de decidir o fluxo.
 - Em Ajustes → "Convites ativos": ver validade, copiar link, revogar, criar novo.
 
+**Validado no device (2026-12-01):** grupo novo sem convite → aviso "Nenhum convite ativo"
+(Cancelar / Novo convite); criar pelo aviso → convite na lista + folha de compartilhamento;
+"Novo convite" isolado → só cria, sem folha; abrir o link gerado pelo `am start` → app abre
+com o token preenchido no campo Entrar; colar o link completo no campo e enviar → entra no
+grupo (o parser aceitou a URL). O preview do share sheet do Android mostra a primeira linha
+e reticências; o texto compartilhado contém o link (coberto por teste unitário).
+
 ### Regras (esboço)
 
 ```js
