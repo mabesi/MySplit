@@ -113,6 +113,14 @@ export class OperationProcessor {
                 }
                 return;
 
+            case 'updateExpense':
+                try {
+                    await this.storage.updateExpense(operation.groupId, operation.payload as Expense);
+                } catch (error) {
+                    if (!isNotFound(error)) throw error;
+                }
+                return;
+
             case 'deleteExpense':
                 try {
                     await this.storage.deleteExpense(operation.groupId, operation.payload.expenseId);

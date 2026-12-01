@@ -1,4 +1,4 @@
-import { canDeleteExpense, expenseCreatedAt, isSettlement } from '../expenseLogic';
+import { canDeleteExpense, canEditExpense, expenseCreatedAt, isSettlement } from '../expenseLogic';
 import { makeExpense, makeGroupOfThree } from './fixtures';
 
 const OWNER = 'owner-1';
@@ -99,5 +99,70 @@ describe('canDeleteExpense', () => {
             allowed: false,
             reason: 'not_allowed',
         });
+    });
+});
+
+describe('canEditExpense', () => {
+    const baseExpense = makeExpense({
+        id: 'expense-1',
+        amount: 10,
+        paidBy: OWNER,
+        splitAmong: [OWNER, ANA],
+        createdBy: OWNER,
+        createdAt: 1_000,
+    });
+
+    const laterSettlement = makeExpense({
+        id: 'settlement-1',
+        title: 'Acerto',
+        settlement: true,
+        amount: 5,
+        paidBy: ANA,
+        splitAmong: [OWNER],
+        createdBy: ANA,
+        createdAt: 2_000,
+    });
+
+    it('dono pode editar despesa comum sem acerto posterior', () => {
+        const group = makeGroupOfThree([baseExpense]);
+        expect(canEditExpense(group, baseExpense, OWNER)).toEqual({ allowed: true });
+    });
+
+    it('criador pode editar a própria despesa', () => {
+        const anaExpense = { ...baseExpense, id: 'expense-ana', createdBy: ANA };
+        const group = makeGroupOfThree([anaExpense]);
+        expect(canEditExpense(group, anaExpense, ANA)).toEqual({ allowed: true });
+    });
+
+    it('membro não pode editar despesa de outra pessoa', () => {
+        const group = makeGroupOfThree([baseExpense]);
+        expect(canEditExpense(group, baseExpense, ANA)).toEqual({
+            allowed: false,
+            reason: 'not_allowed',
+        });
+    });
+
+    it('bloqueia a edição quando existe acerto posterior', () => {
+        const group = makeGroupOfThree([baseExpense, laterSettlement]);
+        expect(canEditExpense(group, baseExpense, OWNER)).toEqual({
+            allowed: false,
+            reason: 'has_later_settlement',
+        });
+    });
+
+    it('acerto anterior não bloqueia a edição', () => {
+        const earlySettlement = { ...laterSettlement, createdAt: 500 };
+        const group = makeGroupOfThree([earlySettlement, baseExpense]);
+        expect(canEditExpense(group, baseExpense, OWNER)).toEqual({ allowed: true });
+    });
+
+    it('somente o dono pode editar um acerto', () => {
+        const settlementOwnedByAna = { ...laterSettlement, createdBy: ANA };
+        const group = makeGroupOfThree([baseExpense, settlementOwnedByAna]);
+        expect(canEditExpense(group, settlementOwnedByAna, ANA)).toEqual({
+            allowed: false,
+            reason: 'settlement_owner_only',
+        });
+        expect(canEditExpense(group, settlementOwnedByAna, OWNER)).toEqual({ allowed: true });
     });
 });

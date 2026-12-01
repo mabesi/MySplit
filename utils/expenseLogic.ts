@@ -36,6 +36,30 @@ export type DeleteDecision =
     | { allowed: true }
     | { allowed: false; reason: DeleteBlockReason };
 
+/**
+ * A despesa pode ser editada enquanto nenhum acerto posterior depender dela.
+ * A edição é permitida ao criador da despesa e ao dono do grupo — a mesma
+ * política da exclusão, trocando "excluir" por "editar".
+ *
+ * Um acerto também é uma despesa, mas representa um pagamento já registrado;
+ * só o dono altera (mesma regra da exclusão).
+ */
+export type EditBlockReason = DeleteBlockReason;
+
+export type EditDecision =
+    | { allowed: true }
+    | { allowed: false; reason: EditBlockReason };
+
+function hasLaterSettlement(group: Pick<Group, 'expenses'>, expense: Expense): boolean {
+    const createdAt = expenseCreatedAt(expense);
+    return group.expenses.some(
+        (candidate) =>
+            isSettlement(candidate) &&
+            candidate.id !== expense.id &&
+            expenseCreatedAt(candidate) > createdAt
+    );
+}
+
 export function canDeleteExpense(
     group: Pick<Group, 'ownerId' | 'expenses'>,
     expense: Expense,
@@ -52,17 +76,32 @@ export function canDeleteExpense(
         return isOwner ? { allowed: true } : { allowed: false, reason: 'settlement_owner_only' };
     }
 
-    const createdAt = expenseCreatedAt(expense);
-    const hasLaterSettlement = group.expenses.some(
-        (candidate) =>
-            isSettlement(candidate) &&
-            candidate.id !== expense.id &&
-            expenseCreatedAt(candidate) > createdAt
-    );
-
-    if (hasLaterSettlement) {
+    if (hasLaterSettlement(group, expense)) {
         return { allowed: false, reason: 'has_later_settlement' };
     }
 
     return { allowed: true };
 }
+
+export function canEditExpense(
+    group: Pick<Group, 'ownerId' | 'expenses'>,
+    expense: Expense,
+    userId: string
+): EditDecision {
+    const isOwner = group.ownerId === userId;
+
+    if (!isOwner && expense.createdBy !== userId) {
+        return { allowed: false, reason: 'not_allowed' };
+    }
+
+    if (isSettlement(expense)) {
+        return isOwner ? { allowed: true } : { allowed: false, reason: 'settlement_owner_only' };
+    }
+
+    if (hasLaterSettlement(group, expense)) {
+        return { allowed: false, reason: 'has_later_settlement' };
+    }
+
+    return { allowed: true };
+}
+

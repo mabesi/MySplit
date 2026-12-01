@@ -12,10 +12,12 @@ function Probe({
     group,
     enqueueOperation = jest.fn(async () => undefined),
     saveGroupLocally = jest.fn(async () => undefined),
+    userId = 'owner-1',
 }: {
     group: Group;
     enqueueOperation?: jest.Mock;
     saveGroupLocally?: jest.Mock;
+    userId?: string;
 }) {
     const current = useGroupMutations({
         currentGroup: group,
@@ -24,7 +26,7 @@ function Probe({
         pendingGroups: { current: new Set<string>() },
         saveGroupLocally,
         enqueueOperation,
-        userId: 'owner-1',
+        userId,
     });
 
     React.useEffect(() => {
@@ -34,11 +36,11 @@ function Probe({
     return null;
 }
 
-async function setup(group: Group) {
+async function setup(group: Group, userId?: string) {
     const enqueueOperation = jest.fn(async (_operation: unknown) => undefined);
     const saveGroupLocally = jest.fn(async (_group: Group) => undefined);
 
-    await render(<Probe group={group} enqueueOperation={enqueueOperation} saveGroupLocally={saveGroupLocally} />);
+    await render(<Probe group={group} enqueueOperation={enqueueOperation} saveGroupLocally={saveGroupLocally} userId={userId} />);
     await waitFor(() => expect(api).not.toBeNull());
 
     return { enqueueOperation, saveGroupLocally, getApi: () => api as Api };
@@ -92,8 +94,97 @@ describe('useGroupMutations', () => {
         expect(enqueueOperation).toHaveBeenCalledWith(expect.objectContaining({ type: 'addMember' }));
     });
 
-    it('deleteExpense recusa despesa anterior a um acerto', async () => {
+    it('updateExpense edita mantendo criador e data de criação', async () => {
+        const original = makeExpense({
+            id: 'e1', title: 'Mercado', amount: 10, paidBy: 'owner-1',
+            splitAmong: ['owner-1', 'ana'], createdBy: 'owner-1', createdAt: 1_000,
+        });
+        const { enqueueOperation, saveGroupLocally, getApi } = await setup(makeGroupOfThree([original]));
+
+        const result = await getApi().updateExpense('e1', {
+            title: 'Mercado editado',
+            amount: 12.5,
+            paidBy: 'ana',
+            splitAmong: ['ana'],
+            date: 1_700_000_000_000,
+            dateString: '2026-11-24',
+        });
+
+        expect(result).toEqual({ success: true });
+        const saved = (saveGroupLocally.mock.calls[0] as [Group])[0].expenses[0];
+        expect(saved).toMatchObject({
+            id: 'e1',
+            title: 'Mercado editado',
+            amount: 12.5,
+            paidBy: 'ana',
+            splitAmong: ['ana'],
+            createdBy: 'owner-1',
+            createdAt: 1_000,
+        });
+        expect(enqueueOperation).toHaveBeenCalledWith(expect.objectContaining({ type: 'updateExpense' }));
+    });
+
+    it('updateExpense recusa despesa anterior a um acerto', async () => {
         const group = makeGroupOfThree([
+            makeExpense({ id: 'e1', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1'], createdAt: 1_000 }),
+            makeExpense({
+                id: 's1', title: 'Acerto', settlement: true, amount: 5,
+                paidBy: 'ana', splitAmong: ['owner-1'], createdAt: 2_000,
+            }),
+        ]);
+        const { enqueueOperation, getApi } = await setup(group);
+
+        const result = await getApi().updateExpense('e1', {
+            title: 'Tarde demais', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1'], date: 1_000,
+        });
+
+        expect(result).toEqual({ success: false, status: 'has_later_settlement' });
+        expect(enqueueOperation).not.toHaveBeenCalled();
+    });
+
+    it('updateExpense recusa membro editando despesa de outra pessoa', async () => {
+        const group = makeGroupOfThree([
+            makeExpense({ id: 'e1', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1'], createdBy: 'owner-1', createdAt: 1_000 }),
+        ]);
+        const { enqueueOperation, getApi } = await setup(group, 'ana');
+
+        const result = await getApi().updateExpense('e1', {
+            title: 'Invasão', amount: 10, paidBy: 'ana', splitAmong: ['ana'], date: 1_000,
+        });
+
+        expect(result).toEqual({ success: false, status: 'not_allowed' });
+        expect(enqueueOperation).not.toHaveBeenCalled();
+    });
+
+    it('updateExpense aceita o criador editando a própria despesa', async () => {
+        const group = makeGroupOfThree([
+            makeExpense({ id: 'e1', amount: 10, paidBy: 'ana', splitAmong: ['ana'], createdBy: 'ana', createdAt: 1_000 }),
+        ]);
+        const { enqueueOperation, getApi } = await setup(group, 'ana');
+
+        const result = await getApi().updateExpense('e1', {
+            title: 'Corrigida', amount: 11, paidBy: 'ana', splitAmong: ['ana'], date: 1_000,
+        });
+
+        expect(result).toEqual({ success: true });
+        expect(enqueueOperation).toHaveBeenCalledWith(expect.objectContaining({ type: 'updateExpense' }));
+    });
+
+    it('updateExpense ignora valor zero', async () => {
+        const group = makeGroupOfThree([
+            makeExpense({ id: 'e1', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1'], createdBy: 'owner-1' }),
+        ]);
+        const { enqueueOperation, getApi } = await setup(group);
+
+        const result = await getApi().updateExpense('e1', {
+            title: 'Zero', amount: 0, paidBy: 'owner-1', splitAmong: ['owner-1'], date: 1_000,
+        });
+
+        expect(result).toEqual({ success: false, status: 'invalid_amount' });
+        expect(enqueueOperation).not.toHaveBeenCalled();
+    });
+
+    it('deleteExpense recusa despesa anterior a um acerto', async () => {        const group = makeGroupOfThree([
             makeExpense({ id: 'e1', amount: 10, paidBy: 'owner-1', splitAmong: ['owner-1', 'ana'], createdAt: 1_000 }),
             makeExpense({
                 id: 's1', title: 'Acerto', settlement: true, amount: 5,

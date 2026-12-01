@@ -11,7 +11,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSyncStatus } from '../hooks/useSyncStatus';
 import { SyncIndicator } from '../components/SyncIndicator';
 import { CurrencyPicker } from '../components/CurrencyPicker';
-import { formatCurrencyAmount } from '../utils/currency';
 import { isInviteToken } from '../services/InviteService';
 
 // Helper component for each group in the grid
@@ -119,6 +118,9 @@ export default function HomeScreen() {
     const [userName, setUserName] = useState('');
     const [joinId, setJoinId] = useState('');
     const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
+    // With at least one group, the form starts collapsed behind the two
+    // buttons; on a fresh install it stays open.
+    const [showForm, setShowForm] = useState(false);
     const [locale, setLocale] = useState(i18n.locale);
     const [refreshing, setRefreshing] = useState(false);
     // Two quick taps used to create two groups: the id is random and the
@@ -144,6 +146,7 @@ export default function HomeScreen() {
         if (joinGroupId) {
             setActiveTab('join');
             setJoinId(joinGroupId);
+            setShowForm(true);
         }
     }, [joinGroupId]);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -164,6 +167,7 @@ export default function HomeScreen() {
             if (id) {
                 setName('');
                 setCurrency('');
+                setShowForm(false);
                 router.push(`/group/${id}`);
             }
         } catch {
@@ -363,6 +367,36 @@ export default function HomeScreen() {
 
                     {/* Create / Join Section */}
                     <View style={styles.section}>
+                        {myGroups.length > 0 && !showForm ? (
+                            <View style={styles.quickActions}>
+                                <TouchableOpacity
+                                    style={[styles.quickAction, styles.quickActionCreate]}
+                                    onPress={() => {
+                                        setActiveTab('create');
+                                        setShowForm(true);
+                                    }}
+                                    testID="home-toggle-create"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={i18n.t('createGroup')}
+                                >
+                                    <Ionicons name="add-circle-outline" size={20} color="#F8FAFC" />
+                                    <Text style={styles.quickActionText}>{i18n.t('create')}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                    style={[styles.quickAction, styles.quickActionJoin]}
+                                    onPress={() => {
+                                        setActiveTab('join');
+                                        setShowForm(true);
+                                    }}
+                                    testID="home-toggle-join"
+                                    accessibilityRole="button"
+                                    accessibilityLabel={i18n.t('joinGroup')}
+                                >
+                                    <Ionicons name="enter-outline" size={20} color="#F8FAFC" />
+                                    <Text style={styles.quickActionText}>{i18n.t('join')}</Text>
+                                </TouchableOpacity>
+                            </View>
+                        ) : (
                         <View style={styles.card}>
                             <View style={styles.tabs}>
                                 <TouchableOpacity
@@ -383,25 +417,59 @@ export default function HomeScreen() {
                                 >
                                     <Text style={[styles.tabText, activeTab === 'join' && styles.activeTabText]}>{i18n.t('join')}</Text>
                                 </TouchableOpacity>
+                                {myGroups.length > 0 && (
+                                    <TouchableOpacity
+                                        style={styles.collapseTab}
+                                        onPress={() => setShowForm(false)}
+                                        testID="home-collapse-form"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={i18n.t('close')}
+                                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                                    >
+                                        <Ionicons name="chevron-up" size={16} color="#94A3B8" />
+                                    </TouchableOpacity>
+                                )}
                             </View>
 
                             <View style={styles.formContent}>
                                 {activeTab === 'create' ? (
                                     <>
-                                        <View style={styles.inputContainer}>
-                                            <Ionicons name="people-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
-                                            <TextInput
-                                                style={styles.input}
-                                                placeholder={i18n.t('groupNamePlaceholder')}
-                                                placeholderTextColor="#64748B"
-                                                value={name}
-                                                onChangeText={setName}
-                                                maxLength={16}
-                                                testID="input-group-name"
-                                                accessibilityLabel={i18n.t('groupNamePlaceholder')}
-                                                textContentType="organizationName"
-                                                returnKeyType="next"
-                                            />
+                                        <View style={styles.inlineFields}>
+                                            <View style={[styles.inputContainer, styles.inlineField]}>
+                                                <Ionicons name="people-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+                                                <TextInput
+                                                    style={styles.input}
+                                                    placeholder={i18n.t('groupNamePlaceholder')}
+                                                    placeholderTextColor="#64748B"
+                                                    value={name}
+                                                    onChangeText={setName}
+                                                    maxLength={16}
+                                                    testID="input-group-name"
+                                                    accessibilityLabel={i18n.t('groupNamePlaceholder')}
+                                                    textContentType="organizationName"
+                                                    returnKeyType="next"
+                                                />
+                                            </View>
+                                            <TouchableOpacity
+                                                style={[styles.inputContainer, styles.inlineField]}
+                                                onPress={() => setShowCurrencyPicker(true)}
+                                                testID="select-currency"
+                                                accessibilityRole="button"
+                                                accessibilityLabel={
+                                                    currency
+                                                        ? `${i18n.t('currency')}: ${currency}`
+                                                        : i18n.t('selectCurrency')
+                                                }
+                                            >
+                                                <Ionicons name="cash-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
+                                                <Text
+                                                    style={[styles.currencyText, currency && styles.currencyTextFilled]}
+                                                    numberOfLines={1}
+                                                >
+                                                    {currency || i18n.t('currency')}
+                                                </Text>
+                                                <Ionicons name="chevron-forward" size={18} color="#64748B" style={styles.currencyChevron} />
+                                            </TouchableOpacity>
                                         </View>
                                         <View style={styles.inputContainer}>
                                             <Ionicons name="person-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
@@ -419,28 +487,6 @@ export default function HomeScreen() {
                                                 returnKeyType="done"
                                             />
                                         </View>
-                                        <TouchableOpacity
-                                            style={styles.inputContainer}
-                                            onPress={() => setShowCurrencyPicker(true)}
-                                            testID="select-currency"
-                                            accessibilityRole="button"
-                                            accessibilityLabel={
-                                                currency
-                                                    ? `${i18n.t('currency')}: ${currency}`
-                                                    : i18n.t('selectCurrency')
-                                            }
-                                        >
-                                            <Ionicons name="cash-outline" size={18} color="#94A3B8" style={styles.inputIcon} />
-                                            <Text
-                                                style={[styles.currencyText, currency && styles.currencyTextFilled]}
-                                                numberOfLines={1}
-                                            >
-                                                {currency
-                                                    ? `${i18n.t('currency')}: ${currency} · ${formatCurrencyAmount(1234.56, currency, i18n.locale)}`
-                                                    : i18n.t('selectCurrency')}
-                                            </Text>
-                                            <Ionicons name="chevron-forward" size={18} color="#64748B" style={styles.currencyChevron} />
-                                        </TouchableOpacity>
                                         <TouchableOpacity
                                             style={[styles.button, isLoading && { opacity: 0.7 }]}
                                             onPress={handleCreate}
@@ -501,6 +547,7 @@ export default function HomeScreen() {
                                 )}
                             </View>
                         </View>
+                        )}
                     </View>
 
                     {/* Donation Section */}
@@ -718,6 +765,44 @@ const styles = StyleSheet.create({
         backgroundColor: '#0F172A',
         borderRadius: 14,
         padding: 3,
+    },
+    collapseTab: {
+        width: 30,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    quickActions: {
+        flexDirection: 'row',
+        gap: 10,
+    },
+    quickAction: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        paddingVertical: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+    },
+    quickActionCreate: {
+        backgroundColor: 'rgba(53, 178, 136, 0.16)',
+    },
+    quickActionJoin: {
+        backgroundColor: 'rgba(251, 167, 79, 0.16)',
+    },
+    quickActionText: {
+        color: '#F8FAFC',
+        fontWeight: '600',
+        fontSize: 14,
+    },
+    inlineFields: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    inlineField: {
+        flex: 1,
     },
     tab: {
         flex: 1,

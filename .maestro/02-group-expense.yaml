@@ -7,6 +7,18 @@ appId: com.mabesi.mysplit
     timeout: 30000
 
 # --- criar grupo ---
+# Com pelo menos um grupo na home o formulário fica recolhido atrás dos botões.
+- runFlow:
+    when:
+      visible:
+        id: "home-toggle-create"
+    commands:
+      - tapOn:
+          id: "home-toggle-create"
+- extendedWaitUntil:
+    visible:
+      id: "input-group-name"
+    timeout: 15000
 - tapOn:
     id: "tab-create"
 - scrollUntilVisible:
@@ -44,7 +56,7 @@ appId: com.mabesi.mysplit
 - tapOn:
     id: "currency-BRL"
 - extendedWaitUntil:
-    visible: "Moeda: BRL.*"
+    visible: "BRL"
     timeout: 10000
 - tapOn:
     id: "button-create-group"
@@ -76,6 +88,23 @@ appId: com.mabesi.mysplit
 - tapOn: "Salvar"
 - extendedWaitUntil:
     visible: "Cafe"
+    timeout: 15000
+- assertVisible: "R\\$.*12,50"
+
+# --- editar a despesa (criador da despesa) ---
+- tapOn:
+    id: "edit-expense-.*"
+- extendedWaitUntil:
+    visible: "Editar Despesa"
+    timeout: 10000
+- tapOn:
+    id: "input-expense-title"
+- eraseText: 50
+- inputText: "Cafe editado"
+- hideKeyboard
+- tapOn: "Salvar"
+- extendedWaitUntil:
+    visible: "Cafe editado"
     timeout: 15000
 - assertVisible: "R\\$.*12,50"
 

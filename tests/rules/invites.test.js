@@ -586,3 +586,100 @@ test('expiresAt incoerente com lastActivityAt é recusado', async () => {
         })
     );
 });
+
+// ---------------------------------------------------------------------------
+// Expense editing (Etapa 10): creator or owner, never a settlement, and the
+// creator/creation time cannot be rewritten by the editor.
+// ---------------------------------------------------------------------------
+
+function expenseDoc(overrides = {}) {
+    return {
+        id: 'exp-1',
+        title: 'Mercado',
+        amount: 10,
+        paidBy: GUEST,
+        splitAmong: [OWNER, GUEST],
+        date: CREATED_AT,
+        createdBy: GUEST,
+        createdAt: CREATED_AT,
+        ...overrides,
+    };
+}
+
+async function seedGroupWithExpense(expense) {
+    const group = groupWithActiveGuest({ expenses: [expense] });
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), 'groups', GROUP_ID), group);
+    });
+}
+
+test('criador edita a própria despesa', async () => {
+    await seedGroupWithExpense(expenseDoc());
+
+    await assertSucceeds(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ title: 'Mercado editado', amount: 12.5 })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('membro não edita despesa criada por outra pessoa', async () => {
+    await seedGroupWithExpense(expenseDoc({ createdBy: OWNER }));
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ createdBy: OWNER, title: 'Invasão' })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('membro não edita um acerto', async () => {
+    await seedGroupWithExpense(
+        expenseDoc({ title: 'Quitação', settlement: true, createdBy: GUEST })
+    );
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ title: 'Quitação', settlement: true, createdBy: GUEST, amount: 99 })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('editor não pode reescrever o criador da despesa', async () => {
+    await seedGroupWithExpense(expenseDoc());
+
+    await assertFails(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ createdBy: OWNER })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('dono edita a despesa de qualquer membro', async () => {
+    await seedGroupWithExpense(expenseDoc());
+
+    await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'groups', GROUP_ID), {
+            expenses: [expenseDoc({ title: 'Corrigida pelo dono' })],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});
+
+test('membro ativo continua podendo acrescentar despesa', async () => {
+    await seedGroupWithExpense(expenseDoc({ id: 'existing', createdBy: OWNER }));
+
+    await assertSucceeds(
+        updateDoc(doc(db(GUEST), 'groups', GROUP_ID), {
+            expenses: [
+                expenseDoc({ id: 'existing', createdBy: OWNER }),
+                expenseDoc({ id: 'exp-2', title: 'Nova', paidBy: GUEST }),
+            ],
+            updatedAt: CREATED_AT + 2,
+        })
+    );
+});

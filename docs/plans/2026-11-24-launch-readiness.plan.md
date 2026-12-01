@@ -622,6 +622,60 @@ Maestro **2.13.0** reinstalado (`~/.maestro/bin`); dev client 1.0.2/6 no device 
 
 ---
 
+## Etapa 10 — Edição de despesas e ajustes da home (2026-12-01)
+
+Pedidos do produto fora do plano original, entregues juntos.
+
+### 10.1 Despesa editável
+
+| Regra | Implementação |
+|---|---|
+| Quem edita | criador da despesa **ou** dono do grupo (`utils/expenseLogic.ts` → `canEditExpense`) |
+| Até quando | enquanto não existir **acerto posterior** (mesma ordem de `createdAt` usada na exclusão) |
+| Acertos | continuam sendo registros de pagamento: só o dono edita (igual à exclusão) |
+| Campos editáveis | título, valor, pagador, divisão e data |
+| Campos imutáveis | `id`, `createdBy`, `createdAt`, `settlement` — preservados no hook, no serviço e nas regras |
+| UI | lápis na linha da despesa quando permitido; reusa o modal em modo "Editar Despesa" |
+| Offline | nova operação `updateExpense` no outbox, com o mesmo padrão otimista das demais |
+
+**Servidor:** novo ramo `memberExpenseEdit` nas regras. Ele exige tamanho igual,
+exatamente uma despesa trocada (mesmo `id`), `createdBy` do autor original,
+não-acerto e `createdBy`/`createdAt` inalterados. A condição "acerto posterior"
+fica **só no cliente**: exige comparar timestamps percorrendo a lista, o que as
+regras não conseguem fazer sem estourar o orçamento de expressões (mesma
+limitação documentada no Anexo A). O limite é aceitável: quem burlar só altera
+o próprio grupo, e o cálculo de saldo é auditável pelo histórico.
+
+### 10.2 Home com formulário recolhido
+
+Com pelo menos um grupo, a seção de criação/entrada mostra apenas dois botões
+(**Criar** e **Entrar**). Tocar em um deles abre o formulário já na aba certa;
+um chevron no topo recolhe de novo. Sem grupos (primeiro uso), o formulário
+continua aberto como antes. O deep link de convite abre direto no formulário.
+
+### 10.3 Nome e moeda lado a lado
+
+No formulário de criação, **Nome do Grupo** e **Moeda** dividem a mesma linha
+(`flex: 1` cada). A moeda aparece só pelo código (`BRL`), com o código completo
+no rótulo acessível; o exemplo formatado (`R$ 1.234,56`) saiu do campo por não
+caber na largura reduzida.
+
+### Evidências
+
+| Verificação | Resultado |
+|---|---|
+| Unitários | 227 testes / 19 suítes (11 novos: `canEditExpense` + `updateExpense`) |
+| Regras (emulador) | 29 passando (6 novos: edição pelo criador, bloqueio para terceiro, bloqueio de acerto, criador imutável, dono editando, acréscimo de despesa preservado) |
+| E2E `0082022511` | fluxo 02 verde ponta a ponta, incluindo editar "Cafe" → "Cafe editado" e depois excluir |
+| `tsc` / `eslint` | limpos |
+
+**Pendente de deploy:** `firebase deploy --only firestore:rules` para ativar o
+ramo `memberExpenseEdit` em produção. Sem o deploy a edição continua funcionando
+(regras antigas permitiam edição por qualquer membro), mas a restrição
+criador/dono só vale no cliente.
+
+---
+
 ## Ordem de execução e dependências
 
 ```
@@ -674,6 +728,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | 🟡 parcial | 2026-12-01 | Fluxos 01, 02, 03, 04, 05 e 06 verdes (02 destravado com testIDs e ajustes de teclado/scroll). Faltam: modo avião/outbox, membro pendente e TalkBack |
 | 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
+| 10 | ✅ concluída (regras pendentes de deploy) | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha |
 
 ---
 

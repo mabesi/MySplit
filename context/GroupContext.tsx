@@ -9,7 +9,7 @@ import { useAuthSession } from '../hooks/useAuthSession';
 import { useOutboxSync } from '../hooks/useOutboxSync';
 import { useMyGroups } from '../hooks/useMyGroups';
 import { useGroupSubscriptions } from '../hooks/useGroupSubscriptions';
-import { useGroupMutations } from '../hooks/useGroupMutations';
+import { useGroupMutations, ExpenseChanges } from '../hooks/useGroupMutations';
 import { useGroupLifecycle } from '../hooks/useGroupLifecycle';
 
 const USE_MOCK = false;
@@ -26,6 +26,7 @@ interface GroupContextType {
     joinGroup: (groupId: string, userName?: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'invite_required' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean }>;
     joinGroupWithToken: (token: string, userName: string) => Promise<{ success: boolean; status: 'joined' | 'already_member' | 'needs_name' | 'invite_required' | 'invite_invalid' | 'name_taken' | 'name_reserved' | 'error' | 'group_not_found'; memberName?: string; isActive?: boolean; groupId?: string; groupName?: string }>;
     addExpense: (title: string, amount: number, paidBy: string, splitAmong: string[], date?: number, dateString?: string, options?: { settlement?: boolean }) => Promise<void>;
+    updateExpense: (expenseId: string, changes: ExpenseChanges) => Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' | 'invalid_amount' }>;
     addMember: (name: string) => Promise<{ success: boolean; status?: 'name_taken' | 'name_reserved' | 'error' }>;
     removeMember: (memberId: string) => Promise<void>;
     deleteExpense: (expenseId: string) => Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' }>;
@@ -110,6 +111,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const {
         addExpense,
+        updateExpense,
         addMember,
         removeMember,
         deleteExpense,
@@ -165,6 +167,7 @@ export const GroupProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             joinGroup,
             joinGroupWithToken,
             addExpense,
+            updateExpense,
             addMember,
             removeMember,
             deleteExpense,

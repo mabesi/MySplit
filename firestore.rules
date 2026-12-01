@@ -242,6 +242,30 @@ service cloud.firestore {
     }
 
     /**
+     * A non-owner member may edit exactly one expense, and only one they
+     * created that is not a settlement. `createdBy`/`createdAt` are immutable
+     * so the "later settlement" ordering cannot be rewritten by the editor.
+     * Whether a later settlement blocks the edit is enforced by the client:
+     * detecting "later" needs a timestamp comparison across the list, which
+     * rules cannot iterate over.
+     */
+    function memberExpenseEdit(oldData, next) {
+      let before = oldData.expenses.removeAll(next.expenses);
+      let after = next.expenses.removeAll(oldData.expenses);
+      return uid() in oldData.get('memberIds', []) &&
+        oldData.ownerId != uid() &&
+        next.expenses.size() == oldData.expenses.size() &&
+        before.size() == 1 &&
+        after.size() == 1 &&
+        before[0].id == after[0].id &&
+        before[0].createdBy == uid() &&
+        before[0].get('settlement', false) == false &&
+        validExpense(after[0]) &&
+        after[0].createdBy == before[0].createdBy &&
+        after[0].createdAt == before[0].createdAt;
+    }
+
+    /**
      * Auto-saída: o membro muda apenas o próprio status de 'active' para
      * 'left'. Nada mais pode mudar — nome, despesas e memberIds ficam iguais,
      * e activeMemberIds perde exatamente o próprio uid.
@@ -298,10 +322,16 @@ service cloud.firestore {
         (
           owner ||
           (
-            // Membro só acrescenta despesa; editar membros passou a ser
-            // exclusivo do dono (ou da própria saída, em regra separada).
+            // Membro só acrescenta despesa ou edita a própria (regra
+            // dedicada); editar membros passou a ser exclusivo do dono (ou da
+            // própria saída, em regra separada).
             next.members == oldData.members &&
-            next.expenses.size() >= oldData.expenses.size()
+            next.expenses.size() >= oldData.expenses.size() &&
+            (
+              next.expenses.size() > oldData.expenses.size() ||
+              next.expenses == oldData.expenses ||
+              memberExpenseEdit(oldData, next)
+            )
           ) ||
           appendsSelf(oldData, next)
         ) &&

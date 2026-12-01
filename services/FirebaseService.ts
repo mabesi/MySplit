@@ -180,6 +180,44 @@ export class FirebaseService implements StorageService {
         });
     }
 
+    async updateExpense(groupId: string, expense: Expense): Promise<void> {
+        const groupRef = doc(db, 'groups', groupId);
+
+        await runTransaction(db, async (transaction) => {
+            const groupDoc = await transaction.get(groupRef);
+            if (!groupDoc.exists()) throw new Error("Group not found");
+
+            const group = groupDoc.data() as Group;
+            const index = (group.expenses || []).findIndex(item => item.id === expense.id);
+
+            // Deleted elsewhere while the edit was queued: nothing to update.
+            if (index === -1) return;
+
+            const previous = group.expenses[index];
+            const nextExpenses = [...group.expenses];
+            nextExpenses[index] = {
+                // Immutable history: the creator and the ordering stay put.
+                ...previous,
+                ...expense,
+                id: previous.id,
+                createdBy: previous.createdBy,
+                createdAt: previous.createdAt,
+                settlement: previous.settlement
+            };
+
+            const derived = deriveMemberIds(group.members);
+
+            transaction.update(groupRef, {
+                expenses: nextExpenses,
+                memberIds: Array.isArray(group.memberIds) ? group.memberIds : derived.memberIds,
+                activeMemberIds: Array.isArray(group.activeMemberIds)
+                    ? group.activeMemberIds
+                    : derived.activeMemberIds,
+                updatedAt: Date.now()
+            });
+        });
+    }
+
     async addMember(groupId: string, memberData: Member): Promise<void> {
         const groupRef = doc(db, 'groups', groupId);
 

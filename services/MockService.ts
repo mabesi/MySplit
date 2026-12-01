@@ -306,6 +306,26 @@ export class MockService implements StorageService {
         this.notifySubscribers(groupId);
     }
 
+    async updateExpense(groupId: string, expense: Expense): Promise<void> {
+        const group = this.groups.get(groupId);
+        if (!group) throw new Error("Group not found");
+
+        const index = group.expenses.findIndex(item => item.id === expense.id);
+        if (index === -1) return;
+
+        const previous = group.expenses[index];
+        group.expenses[index] = {
+            ...previous,
+            ...expense,
+            id: previous.id,
+            createdBy: previous.createdBy,
+            createdAt: previous.createdAt,
+            settlement: previous.settlement
+        };
+        group.updatedAt = Date.now();
+        this.notifySubscribers(groupId);
+    }
+
     async deleteExpense(groupId: string, expenseId: string): Promise<void> {
         const group = this.groups.get(groupId);
         if (!group) throw new Error("Group not found");

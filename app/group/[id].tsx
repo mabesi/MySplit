@@ -12,8 +12,10 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSyncStatus } from '../../hooks/useSyncStatus';
 import { SyncIndicator } from '../../components/SyncIndicator';
 import { formatCurrencyAmount, formatCurrencyMinor, fromMinorUnits, normalizeCurrency, parseCurrencyAmount, toMinorUnits } from '../../utils/currency';
-import { expenseDateString, formatDateString, parseDateInput, toDateInputValue } from '../../utils/date';
-import { canDeleteExpense } from '../../utils/expenseLogic';
+import { expenseDateString, formatDateString, isValidDateInput, parseDateInput, toDateInputValue } from '../../utils/date';
+import { canDeleteExpense, canEditExpense, expenseCreatedAt } from '../../utils/expenseLogic';
+import { formatAmount } from '../../utils/number';
+import { Expense } from '../../types';
 
 // Settlements are stored as expenses using the translated title, including legacy values.
 const SETTLEMENT_KEYS = ['Settlement', 'Quitação', 'Quitación'];
@@ -35,10 +37,12 @@ function expenseDisplayDate(expense: any): string {
 export default function GroupDetails() {
     const { id, autoAddMemberName } = useLocalSearchParams<{ id: string; autoAddMemberName?: string }>();
     const router = useRouter();
-    const { currentGroup, joinGroup, subscribeToGroup, addExpense, addMember, deleteExpense, touchGroup, userId } = useGroup();
+    const { currentGroup, joinGroup, subscribeToGroup, addExpense, updateExpense, addMember, deleteExpense, touchGroup, userId } = useGroup();
     const [activeTab, setActiveTab] = useState<'expenses' | 'balances'>('expenses');
     const [showAddMember, setShowAddMember] = useState(false);
     const [showAddExpense, setShowAddExpense] = useState(false);
+    // When set, the expense modal edits this row instead of creating a new one.
+    const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
     const [isFabExpanded, setIsFabExpanded] = useState(false);
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [savingExpense, setSavingExpense] = useState(false);
@@ -217,6 +221,11 @@ export default function GroupDetails() {
     }
 
     const openAddExpense = () => {
+        setEditingExpense(null);
+        setExpenseTitle('');
+        setExpenseAmount('');
+        setExpenseDate(toDateInputValue());
+        setPaidBy('');
         setSplitAmong(
             currentGroup.members
                 .filter(m => m.status !== 'pending')
@@ -225,7 +234,19 @@ export default function GroupDetails() {
         setShowAddExpense(true);
     };
 
-    const handleAddExpense = async () => {
+    const openEditExpense = (expense: Expense) => {
+        setEditingExpense(expense);
+        setExpenseTitle(expense.title);
+        setExpenseAmount(formatAmount(expense.amount, i18n.locale));
+        setExpenseDate(expense.dateString && isValidDateInput(expense.dateString)
+            ? expense.dateString
+            : toDateInputValue(new Date(expenseCreatedAt(expense))));
+        setPaidBy(expense.paidBy);
+        setSplitAmong(expense.splitAmong);
+        setShowAddExpense(true);
+    };
+
+    const handleSaveExpense = async () => {
         if (savingExpenseRef.current) return;
 
         savingExpenseRef.current = true;
@@ -237,16 +258,24 @@ export default function GroupDetails() {
                 return;
             }
 
-            const activeMembers = currentGroup.members.filter(m => (m.status ?? 'active') === 'active');
-            const activeMemberIds = new Set(activeMembers.map(m => m.id));
-            const validSplitAmong = splitAmong.filter(id => activeMemberIds.has(id));
+            // A new expense only allows active members. Editing keeps whoever
+            // was already in the split (including members who left), otherwise
+            // correcting a title would silently change past balances.
+            const allowedMembers = editingExpense
+                ? new Set(currentGroup.members.map(m => m.id))
+                : new Set(
+                    currentGroup.members
+                        .filter(m => (m.status ?? 'active') === 'active')
+                        .map(m => m.id)
+                );
+            const validSplitAmong = splitAmong.filter(memberId => allowedMembers.has(memberId));
 
             if (!expenseTitle.trim() || !expenseAmount || !paidBy || validSplitAmong.length === 0) {
                 alert(i18n.t('fillAllFields'));
                 return;
             }
 
-            if (!activeMemberIds.has(paidBy)) {
+            if (!allowedMembers.has(paidBy)) {
                 alert(i18n.t('fillAllFields'));
                 return;
             }
@@ -260,8 +289,34 @@ export default function GroupDetails() {
 
             const parsedAmount = fromMinorUnits(parsedMinor, currency);
             const dateTimestamp = parseDateInput(expenseDate).getTime();
-            await addExpense(expenseTitle.trim(), parsedAmount, paidBy, validSplitAmong, dateTimestamp, expenseDate);
+
+            if (editingExpense) {
+                const result = await updateExpense(editingExpense.id, {
+                    title: expenseTitle.trim(),
+                    amount: parsedAmount,
+                    paidBy,
+                    splitAmong: validSplitAmong,
+                    date: dateTimestamp,
+                    dateString: expenseDate
+                });
+
+                if (!result.success) {
+                    Alert.alert(
+                        i18n.t('error'),
+                        i18n.t(
+                            result.status === 'settlement_owner_only'
+                                ? 'editBlockedSettlementOwner'
+                                : 'editBlockedSettled'
+                        )
+                    );
+                    return;
+                }
+            } else {
+                await addExpense(expenseTitle.trim(), parsedAmount, paidBy, validSplitAmong, dateTimestamp, expenseDate);
+            }
+
             setShowAddExpense(false);
+            setEditingExpense(null);
             setExpenseTitle('');
             setExpenseAmount('');
             setExpenseDate(toDateInputValue());
@@ -270,6 +325,11 @@ export default function GroupDetails() {
             savingExpenseRef.current = false;
             setSavingExpense(false);
         }
+    };
+
+    const closeExpenseModal = () => {
+        setShowAddExpense(false);
+        setEditingExpense(null);
     };
 
     const handleAddMember = async () => {
@@ -486,6 +546,21 @@ export default function GroupDetails() {
                                             {formatDateString(expenseDisplayDate(item), i18n.locale)}
                                         </Text>
                                     </View>
+                                    {/* Editing follows the same policy as deleting: creator or
+                                        owner, and only while no later settlement exists. */}
+                                    {canEditExpense(currentGroup, item, userId).allowed && (
+                                        <TouchableOpacity
+                                            onPress={() => openEditExpense(item)}
+                                            style={styles.deleteButton}
+                                            testID={`edit-expense-${item.id}`}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${i18n.t('editExpense')}: ${item.title}`}
+                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                        >
+                                            <Ionicons name="pencil-outline" size={16} color="#818CF8" />
+                                        </TouchableOpacity>
+                                    )}
+
                                     {/* Delete is blocked when a later settlement depends on
                                         this expense, and settlements are owner-only. */}
                                     {(() => {
@@ -685,11 +760,11 @@ export default function GroupDetails() {
                 visible={showAddExpense}
                 animationType="slide"
                 transparent
-                onRequestClose={() => setShowAddExpense(false)}
+                onRequestClose={closeExpenseModal}
             >
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent} accessibilityViewIsModal>
-                        <Text style={styles.modalTitle}>{i18n.t('addExpense')}</Text>
+                        <Text style={styles.modalTitle}>{editingExpense ? i18n.t('editExpense') : i18n.t('addExpense')}</Text>
                         <TextInput
                             style={styles.input}
                             testID="input-expense-title"
@@ -774,12 +849,12 @@ export default function GroupDetails() {
                         </View>
 
                         <View style={styles.modalButtons}>
-                            <TouchableOpacity style={styles.cancelButton} onPress={() => setShowAddExpense(false)}>
+                            <TouchableOpacity style={styles.cancelButton} onPress={closeExpenseModal}>
                                 <Text style={styles.cancelButtonText}>{i18n.t('cancel')}</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.saveButton, savingExpense && { opacity: 0.7 }]}
-                                onPress={handleAddExpense}
+                                onPress={handleSaveExpense}
                                 disabled={savingExpense}
                             >
                                 <LinearGradient

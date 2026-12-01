@@ -2,7 +2,7 @@ import { Alert } from 'react-native';
 
 import { Expense, Group, Member } from '../types';
 import { NewOperation } from '../services/OperationQueue';
-import { canDeleteExpense } from '../utils/expenseLogic';
+import { canDeleteExpense, canEditExpense } from '../utils/expenseLogic';
 import { fromMinorUnits, normalizeCurrency, toMinorUnits } from '../utils/currency';
 import { isValidDateInput, toDateInputValue } from '../utils/date';
 import {
@@ -24,6 +24,15 @@ interface UseGroupMutationsOptions {
     saveGroupLocally: (group: Group) => Promise<void>;
     enqueueOperation: (operation: NewOperation) => Promise<void>;
     userId: string;
+}
+
+export interface ExpenseChanges {
+    title: string;
+    amount: number;
+    paidBy: string;
+    splitAmong: string[];
+    date: number;
+    dateString?: string;
 }
 
 /**
@@ -167,6 +176,65 @@ export function useGroupMutations({
         });
     };
 
+    // ========== UPDATE EXPENSE ==========
+    const updateExpense = async (
+        expenseId: string,
+        changes: ExpenseChanges
+    ): Promise<{ success: boolean; status?: 'not_allowed' | 'settlement_owner_only' | 'has_later_settlement' | 'not_found' | 'invalid_amount' }> => {
+        const base = currentGroupRef.current ?? currentGroup;
+        if (!base) return { success: false, status: 'not_found' as const };
+
+        const expense = base.expenses.find(item => item.id === expenseId);
+        if (!expense) return { success: false, status: 'not_found' as const };
+
+        // Editing after a settlement would silently change balances that were
+        // already settled; settlements themselves are owner-only, like deletes.
+        const decision = canEditExpense(base, expense, userId);
+        if (!decision.allowed) {
+            logger.warn(`[UpdateExpense] blocked: ${decision.reason}`);
+            return { success: false, status: decision.reason };
+        }
+
+        const currency = normalizeCurrency(base.currency);
+        const amountMinor = toMinorUnits(changes.amount, currency);
+        if (amountMinor <= 0) return { success: false, status: 'invalid_amount' as const };
+
+        const updatedExpense: Expense = {
+            // id, createdBy, createdAt and the settlement marker stay as they
+            // were: the creator and the ordering used by settlement checks must
+            // not change on edit.
+            ...expense,
+            title: changes.title,
+            amount: fromMinorUnits(amountMinor, currency),
+            paidBy: changes.paidBy,
+            splitAmong: changes.splitAmong,
+            date: changes.date,
+            dateString: changes.dateString && isValidDateInput(changes.dateString)
+                ? changes.dateString
+                : toDateInputValue(new Date(changes.date))
+        };
+
+        const updatedGroup = {
+            ...base,
+            expenses: base.expenses.map(item => (item.id === expenseId ? updatedExpense : item)),
+            updatedAt: Date.now()
+        };
+
+        pendingGroups.current.add(base.id);
+        await saveGroupLocally(updatedGroup);
+        commitGroup(updatedGroup);
+
+        await enqueueOperation({
+            id: makeOperationId('expense-update'),
+            groupId: base.id,
+            type: 'updateExpense',
+            payload: updatedExpense
+        });
+
+        logger.debug(`[UpdateExpense] Updated expense ${expenseId} in group ${base.id}`);
+        return { success: true };
+    };
+
     // ========== DELETE EXPENSE ==========
     const deleteExpense = async (expenseId: string) => {
         const base = currentGroupRef.current ?? currentGroup;
@@ -245,5 +313,5 @@ export function useGroupMutations({
         await removeMember(memberId);
     };
 
-    return { addExpense, addMember, removeMember, deleteExpense, approveMember, rejectMember };
+    return { addExpense, updateExpense, addMember, removeMember, deleteExpense, approveMember, rejectMember };
 }

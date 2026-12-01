@@ -45,6 +45,12 @@ export interface StorageService {
     addExpense(groupId: string, expense: Omit<Expense, 'id' | 'createdAt'> | Expense): Promise<void>;
 
     /**
+     * Replaces an existing expense, keeping its id, creator and creation time.
+     * Uses a transaction so a concurrent delete is not resurrected.
+     */
+    updateExpense(groupId: string, expense: Expense): Promise<void>;
+
+    /**
      * Adds a member to the group.
      */
     addMember(groupId: string, member: Member): Promise<void>;
