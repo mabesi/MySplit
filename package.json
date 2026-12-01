@@ -13,7 +13,8 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:rules": "firebase emulators:exec --only firestore --project demo-mysplit \"node --test tests/rules\"",
-    "purge:groups": "tsx scripts/purge-expired-groups.ts"
+    "purge:groups": "tsx scripts/purge-expired-groups.ts",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",

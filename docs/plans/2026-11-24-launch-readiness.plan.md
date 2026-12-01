@@ -681,11 +681,11 @@ adb shell settings put secure accessibility_enabled 0
 | Item | Estado | Ação |
 |---|---|---|
 | Política de privacidade | ✅ linkada no app (2026-12-01) | Arquivo publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html`. Link novo em **Ajuda** (`constants/links.ts`, `testID="link-privacy-policy"`); falta só colar a URL na ficha da Play Console |
-| Data Safety / App Privacy | ❌ manual | Preencher: identificadores anônimos, e-mail de membros, fotos, uso de anúncios |
+| Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md` com as respostas por tipo de dado; falta colar no console |
 | `assetlinks.json` / AASA + página `/join.html` | ✅ dev / ⚠️ produção | **Etapa 3d** — publicado e validado no device; falta o SHA-256 do Play App Signing (só existe depois do AAB) |
-| `firebase.json` + indexes | ✅ versionados | `firebase.json`, `firestore.indexes.json` e `firestore.rules` no repo; falta job de deploy no CI |
+| `firebase.json` + indexes | ✅ versionados + CI | `.github/workflows/firebase-rules.yml` testa no emulador e publica com `FIREBASE_TOKEN`; `npm run deploy:rules` para uso local |
 | Versão | ✅ 1.0.2 / 6 | `app.config.ts` + pasta nativa sincronizada via prebuild; `appVersionSource: remote` no EAS |
-| Build AAB | — | `eas build --profile production` + smoke no device |
+| Build AAB | — | `eas build --profile production` + smoke; passo a passo em `docs/store/release-runbook.md` |
 | Permissões | ✅ limpas (2026-12-01) | `blockedPermissions` para `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW`; prebuild de verificação não declara nenhuma das duas |
 | CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) |
 
