@@ -9,6 +9,8 @@ Passo a passo do build de produção até a ficha aprovada. Referências:
       `6700bc3f-20b2-4d7d-8364-a04fdf881a2e`.
 - [ ] Acesso ao Play Console do app `com.mabesi.mysplit`.
 - [ ] Acesso aos secrets do repositório `apps` (domínio `apps.mabesi.dev`).
+- [ ] A ficha da Play Console **já existe e está preenchida**; esta rodada só
+      atualiza o que mudou (ver seção 4).
 - [ ] Variáveis de produção conferidas no EAS:
       `EXPO_PUBLIC_FIREBASE_*`, `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID`,
       `EXPO_PUBLIC_ADMOB_REWARDED_ID`, `EXPO_PUBLIC_BASE_URL`,
@@ -29,12 +31,16 @@ npx eas-cli build --platform android --profile production
 - O build gera um AAB assinado com a **upload key** do EAS; o Google re-assina
   com a **Play App Signing key**.
 
-## 2. Primeiro upload (teste interno)
+## 2. Upload no teste fechado existente
 
-1. Play Console → **Test and release → Internal testing → Create new release**.
-2. Envie o `.aab` baixado do EAS.
-3. Preencha a nota da versão e envie para revisão (teste interno é rápido).
-4. Instale pelo link de teste e rode o smoke:
+A faixa de teste já existe; não é preciso recriar o app nem a ficha.
+
+1. Play Console → **Test and release → Closed testing → Create new release**.
+2. Envie o `.aab` baixado do EAS (substitui a versão anterior).
+3. Na nota da versão, resuma o que mudou: edição de despesas, convite por
+   link, uso offline e ajustes de acessibilidade/contraste.
+4. Envie para revisão e instale pelo link do teste.
+5. Rode o smoke:
 
 | Fluxo | Esperado |
 |---|---|
@@ -77,22 +83,27 @@ estiver no `assetlinks.json` do domínio.
 
 ## 4. Ficha da loja
 
-### App content
+### App content (atualizar o que mudou)
+
+A ficha já está preenchida; confira apenas os pontos afetados por esta versão:
 
 - [ ] **Privacy policy**: `https://apps.mabesi.dev/mysplit/privacy_policy.html`
-- [ ] **Data safety**: usar `docs/store/data-safety.md`
-- [ ] **Ads**: "Contains ads" = Sim (recompensado, opcional)
-- [ ] **Content rating**: questionário IARC; sem conteúdo sensível, com anúncios
-- [ ] **Target audience**: definir faixa (o app não é infantil)
-- [ ] **Data deletion**: e-mail `mabesiapps@gmail.com` (não há conta com login)
-- [ ] **App access**: informar que o app é anônimo e não exige login
+      (continua válida; o app agora linka para ela em Ajuda)
+- [ ] **Data safety**: os tipos de dado não mudaram (nome, fotos, conteúdo do
+      grupo, localização aproximada/IDs do AdMob). Conferir contra
+      `docs/store/data-safety.md` e reenviar se o console pedir revisão.
+- [ ] **Ads**: "Contains ads" = Sim (recompensado, opcional) — inalterado.
+- [ ] **Permissions**: `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW` foram removidas;
+      a ficha pode pedir uma revisão de permissões após o upload.
+- [ ] **Data deletion**: e-mail `mabesiapps@gmail.com` (sem conta com login).
 
-### Store listing
+### Store listing (atualizar capturas)
 
-- [ ] Nome, descrição curta/longa, ícone 512×512, feature graphic 1024×500
-- [ ] Capturas de telefone (mínimo 2; usar dados de exemplo, não reais)
-- [ ] Categoria: Finanças ou Produtividade
-- [ ] País/regiões e preço (grátis)
+- [ ] **Capturas**: a home, o cabeçalho do grupo (ID removido, dias agrupados),
+      os saldos (+/− e "a receber/a pagar") e o menu de idioma mudaram. Usar
+      dados de exemplo, nunca reais.
+- [ ] Descrição: mencionar edição de despesas e convite por link, se quiser.
+- [ ] Nome, ícone, feature graphic, categoria e país já estão definidos.
 
 ## 5. Release de produção
 
@@ -106,12 +117,11 @@ estiver no `assetlinks.json` do domínio.
 - [ ] Rodar `npm run purge:groups -- --key <chave>` mensalmente (retenção).
 - [ ] Revisar `docs/store/data-safety.md` a cada mudança de SDK/dados.
 - [ ] Atualizar o `assetlinks.json` se a chave de assinatura mudar.
-- [ ] Manter o `FIREBASE_TOKEN` do workflow `firebase-rules.yml` válido para o
-      deploy automático das regras.
+- [ ] Publicar regras alteradas manualmente (`npm run deploy:rules`); o CI
+      roda os testes de regra, mas não faz deploy.
 
 ## Rollback
 
 - Play Console: pausar o rollout e publicar a versão anterior (o AAB anterior
   continua disponível no histórico de releases).
-- Regras do Firestore: `git revert` do commit e `npm run deploy:rules`
-  (ou rode o workflow `Firestore rules` em **Run workflow**).
+- Regras do Firestore: `git revert` do commit e `npm run deploy:rules`.

@@ -681,13 +681,13 @@ adb shell settings put secure accessibility_enabled 0
 | Item | Estado | Ação |
 |---|---|---|
 | Política de privacidade | ✅ linkada no app (2026-12-01) | Arquivo publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html`. Link novo em **Ajuda** (`constants/links.ts`, `testID="link-privacy-policy"`); falta só colar a URL na ficha da Play Console |
-| Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md` com as respostas por tipo de dado; falta colar no console |
+| Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md`; a ficha já existe e está preenchida — conferir os deltas e reenviar se o console pedir |
 | `assetlinks.json` / AASA + página `/join.html` | ✅ dev / ⚠️ produção | **Etapa 3d** — publicado e validado no device; falta o SHA-256 do Play App Signing (só existe depois do AAB) |
-| `firebase.json` + indexes | ✅ versionados + CI | `.github/workflows/firebase-rules.yml` testa no emulador e publica com `FIREBASE_TOKEN`; `npm run deploy:rules` para uso local |
+| `firebase.json` + indexes | ✅ versionados | `npm run deploy:rules` publica regras e índices; o CI roda a suíte de regras, sem deploy |
 | Versão | ✅ 1.0.2 / 6 | `app.config.ts` + pasta nativa sincronizada via prebuild; `appVersionSource: remote` no EAS |
 | Build AAB | — | `eas build --profile production` + smoke; passo a passo em `docs/store/release-runbook.md` |
 | Permissões | ✅ limpas (2026-12-01) | `blockedPermissions` para `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW`; prebuild de verificação não declara nenhuma das duas |
-| CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) |
+| CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) + job de regras no emulador; deploy fica fora do CI |
 
 ### Resultado da execução (2026-12-01)
 
@@ -700,7 +700,10 @@ adb shell settings put secure accessibility_enabled 0
 | Testes | Suíte de paridade de chaves em `i18n/__tests__/translations.test.ts` (3 testes): locales, mesmas chaves em en/es/pt, textos novos |
 | Qualidade | 216 testes / 19 suítes verdes; `tsc --noEmit` e `eslint .` limpos |
 
-**Ainda manual (não dá para fazer por código):** ficha da Play Console (Data Safety + URL da política), AAB de produção, fingerprint do Play App Signing no `assetlinks.json`.
+**Ainda manual (não dá para fazer por código):** AAB de produção, fingerprint do
+Play App Signing no `assetlinks.json` e atualização da ficha existente (Data
+Safety, capturas e nota da versão). O app já tem uma ficha criada e uma versão
+anterior de teste fechado, nunca testada; esta será a primeira rodada de teste.
 
 **Aceite:** AAB instalado do EAS roda os 8 fluxos da Etapa 8; ficha da loja sem pendências de política.
 
