@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import i18n from '../i18n/translations';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { useConfig } from '../context/ConfigContext';
+import { PRIVACY_POLICY_URL } from '../constants/links';
+import { logger } from '../utils/logger';
 import Constants from 'expo-constants';
 
 export default function HelpScreen() {
@@ -14,6 +16,15 @@ export default function HelpScreen() {
 
     const toggleSection = (section: string) => {
         setExpandedSection(expandedSection === section ? null : section);
+    };
+
+    const handleOpenPrivacyPolicy = async () => {
+        try {
+            await Linking.openURL(PRIVACY_POLICY_URL);
+        } catch (error) {
+            logger.error('[Help] Could not open the privacy policy:', error);
+            Alert.alert(i18n.t('privacyPolicy'), i18n.t('linkError'));
+        }
     };
 
     const formatDate = (dateString: string | undefined) => {
@@ -146,6 +157,22 @@ export default function HelpScreen() {
                     </View>
                 ))}
 
+                {/* Privacy policy — required link for the Play Store listing */}
+                <TouchableOpacity
+                    style={styles.privacyLink}
+                    onPress={handleOpenPrivacyPolicy}
+                    testID="link-privacy-policy"
+                    accessibilityRole="link"
+                    accessibilityLabel={`${i18n.t('privacyPolicy')}. ${i18n.t('privacyPolicySubtitle')}`}
+                >
+                    <Ionicons name="shield-checkmark-outline" size={22} color="#6366F1" />
+                    <View style={styles.privacyLinkText}>
+                        <Text style={styles.privacyLinkTitle}>{i18n.t('privacyPolicy')}</Text>
+                        <Text style={styles.privacyLinkSubtitle}>{i18n.t('privacyPolicySubtitle')}</Text>
+                    </View>
+                    <Ionicons name="open-outline" size={18} color="#94A3B8" />
+                </TouchableOpacity>
+
                 {/* Footer spacing */}
                 <View style={{ height: 40 }} />
             </ScrollView>
@@ -240,5 +267,30 @@ const styles = StyleSheet.create({
         color: '#CBD5E1',
         lineHeight: 22,
         textAlign: 'justify',
+    },
+    privacyLink: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        backgroundColor: '#1E293B',
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: '#334155',
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        marginTop: 4,
+    },
+    privacyLinkText: {
+        flex: 1,
+    },
+    privacyLinkTitle: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#F8FAFC',
+    },
+    privacyLinkSubtitle: {
+        fontSize: 13,
+        color: '#94A3B8',
+        marginTop: 2,
     },
 });

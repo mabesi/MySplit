@@ -14,7 +14,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     android: {
         package: "com.mabesi.mysplit",
-        versionCode: 2,
+        versionCode: 6,
+        // Permissões que nenhuma biblioteca precisa neste app. Sem isso o
+        // AndroidManifest herda RECORD_AUDIO/SYSTEM_ALERT_WINDOW de builds
+        // antigos e a ficha da Play Store (Data Safety) pede justificativa.
+        blockedPermissions: [
+            "android.permission.RECORD_AUDIO",
+            "android.permission.SYSTEM_ALERT_WINDOW"
+        ],
         // App Links: https://apps.mabesi.dev/mysplit/join.html?t=<token> abre o
         // app direto. Requer `apps/.well-known/assetlinks.json` publicado com o
         // fingerprint deste build. pathPrefix limitado a /mysplit/join para não

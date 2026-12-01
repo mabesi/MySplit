@@ -566,14 +566,27 @@ Ordenado por ganho/diff:
 
 | Item | Estado | Ação |
 |---|---|---|
-| Política de privacidade | ⚠️ existe, mas o app não linka | Arquivo já publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html` (162 linhas, cobre AdMob, Firebase, dados e direitos). Falta: link no app (Ajustes/Ajuda) e URL na ficha da Play Console |
-| Data Safety / App Privacy | ❌ | Preencher: identificadores anônimos, e-mail de membros, fotos, uso de anúncios |
-| `assetlinks.json` / AASA + página `/join.html` | ❌ ausentes | **Etapa 3d** — bloqueador do lançamento. Requer conversão do domínio e novo build |
-| `firebase.json` + indexes | ❌ ausentes | Versionar e deployar via CI |
-| Versão | ⚠️ instalado 1.0.1/5 vs repo 1.0.2/2 | Alinhar antes do build de produção (`appVersionSource: remote`) |
+| Política de privacidade | ✅ linkada no app (2026-12-01) | Arquivo publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html`. Link novo em **Ajuda** (`constants/links.ts`, `testID="link-privacy-policy"`); falta só colar a URL na ficha da Play Console |
+| Data Safety / App Privacy | ❌ manual | Preencher: identificadores anônimos, e-mail de membros, fotos, uso de anúncios |
+| `assetlinks.json` / AASA + página `/join.html` | ✅ dev / ⚠️ produção | **Etapa 3d** — publicado e validado no device; falta o SHA-256 do Play App Signing (só existe depois do AAB) |
+| `firebase.json` + indexes | ✅ versionados | `firebase.json`, `firestore.indexes.json` e `firestore.rules` no repo; falta job de deploy no CI |
+| Versão | ✅ 1.0.2 / 6 | `app.config.ts` + pasta nativa sincronizada via prebuild; `appVersionSource: remote` no EAS |
 | Build AAB | — | `eas build --profile production` + smoke no device |
-| Permissões | ⚠️ `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` | Remover se não usadas (afeta Data Safety) |
-| CI | ❌ ausente | Entregue na Etapa 0 |
+| Permissões | ✅ limpas (2026-12-01) | `blockedPermissions` para `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW`; prebuild de verificação não declara nenhuma das duas |
+| CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) |
+
+### Resultado da execução (2026-12-01)
+
+| Item | Resultado |
+|---|---|
+| Link da política | Linha com ícone de escudo no fim de `app/help.tsx`, `accessibilityRole="link"`, abre via `Linking.openURL`; falha mostra alerta (`linkError`) em vez de engolir o erro |
+| URL centralizada | `constants/links.ts` → `PRIVACY_POLICY_URL` (mesma URL da ficha da loja) |
+| Permissões | `android.blockedPermissions` no `app.config.ts`; prebuild limpo em `/tmp` mostrou `tools:node="remove"` para as duas e nenhuma outra permissão inesperada |
+| Versão | `versionCode` 2 → **6** e `versionName` 1.0.2 na pasta nativa (era 1.0.1/2, defasada). O dev client instalado continua 1.0.1/5 até ser recompilado |
+| Testes | Suíte de paridade de chaves em `i18n/__tests__/translations.test.ts` (3 testes): locales, mesmas chaves em en/es/pt, textos novos |
+| Qualidade | 216 testes / 19 suítes verdes; `tsc --noEmit` e `eslint .` limpos |
+
+**Ainda manual (não dá para fazer por código):** ficha da Play Console (Data Safety + URL da política), AAB de produção, fingerprint do Play App Signing no `assetlinks.json`.
 
 **Aceite:** AAB instalado do EAS roda os 8 fluxos da Etapa 8; ficha da loja sem pendências de política.
 
@@ -601,7 +614,7 @@ Etapa 7 (i18n/estados) ───────────────────
 3. **B1** — link de convite expulsa o usuário que acabou de entrar.
 4. **Etapa 3d** — link clicável é requisito de lançamento; `intentFilters` é nativo e não vai por OTA.
 5. **Testes** — hoje 0%; um app que manipula dinheiro não pode lançar sem caracterização da lógica de divisão e da outbox.
-6. **Política de privacidade** — o arquivo **já existe e está publicado** em `apps.mabesi.dev/mysplit/privacy_policy.html`, mas o app não tem link para ele e a URL não está na ficha da Play Store.
+6. **Política de privacidade** — o app **já linka** a política publicada em Ajuda (`constants/links.ts`). Falta apenas colar a URL na ficha da Play Console.
 
 ## Fora de escopo (propostas rejeitadas por padrão)
 
@@ -630,7 +643,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | 🟡 parcial | 2026-11-24 | Maestro instalado; fluxos 01, 03 e 04 verdes; fluxo 02 (criar grupo) pendente de ajuste no seletor de moeda |
-| 9 | ⏳ aguardando | — | |
+| 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
 
 ---
 
