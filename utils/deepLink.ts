@@ -12,9 +12,16 @@ const TRUSTED_PREFIX = /^(mysplit:\/\/join\b|https:\/\/apps\.mabesi\.dev\/myspli
 const TOKEN_PATTERN = /[?&](?:t|token)=([A-Za-z0-9_-]{22})(?:[&#]|$)/;
 const GROUP_ID_PATTERN = /[?&]groupId=([A-Za-z0-9_-]{6,64})(?:[&#]|$)/;
 
+const INVITE_URL_BASE = 'https://apps.mabesi.dev/mysplit/join.html';
+
 export type JoinTarget =
     | { kind: 'invite'; token: string }
     | { kind: 'group'; groupId: string };
+
+/** Link que abre o app com o convite preenchido (ou a página de fallback). */
+export function buildInviteUrl(token: string): string {
+    return `${INVITE_URL_BASE}?t=${encodeURIComponent(token)}`;
+}
 
 export function extractJoinTarget(rawUrl: string | null | undefined): JoinTarget | null {
     if (!rawUrl) return null;

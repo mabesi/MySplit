@@ -1021,13 +1021,20 @@ Como o link clicável foi definido como **requisito de lançamento**, a Etapa 3d
 
 Recomendação: **16 bytes / 22 caracteres**. É menor que os 26 atuais, cabe no campo e no QR, e 128 bits tornam força bruta inviável — ainda mais com expiração.
 
-### Política de reutilização no botão "Compartilhar"
+### Política do botão "Compartilhar" (revisada em 2026-12-01)
 
-Para não criar um convite novo a cada toque:
-
-- Se existe convite ativo (não expirado, não revogado, `uses < maxUses`), **reutiliza**.
-- Senão, cria um novo com o padrão escolhido (7 dias, 1 uso).
-- Em Ajustes → "Convites ativos": ver validade, copiar de novo, revogar, criar novo.
+- **Nunca cria convite escondido.** Se existe convite ativo (não expirado, não
+  revogado, `uses < maxUses`), usa esse. Se não existe, abre um aviso
+  ("Nenhum convite ativo") com a opção de criar um na hora, usando a validade e
+  os usos selecionados na seção.
+- **"Novo convite" só cria** e adiciona à lista; não abre aviso nem a folha de
+  compartilhamento.
+- O que é copiado e compartilhado é o **link** `https://apps.mabesi.dev/mysplit/join.html?t=<token>`
+  (clicável no WhatsApp/Telegram). A página oferece o código cru para canais que
+  quebram links.
+- O campo "Entrar" aceita link completo, token cru ou ID antigo: o texto colado
+  passa por `extractJoinTarget` antes de decidir o fluxo.
+- Em Ajustes → "Convites ativos": ver validade, copiar link, revogar, criar novo.
 
 ### Regras (esboço)
 
@@ -1075,7 +1082,7 @@ inv.groupId == groupId
 | Peça | Mudança |
 |---|---|
 | `services/InviteService.ts` (novo) | `createInvite(groupId, {expiresIn, maxUses})`, `getOrCreateActiveInvite(groupId)`, `getInvite(token)`, `revokeInvite(token)`, `joinWithToken(token, name)` |
-| `app/group/settings.tsx` | `handleShareGroup` passa a copiar o **token** em vez do ID e a usar `getOrCreateActiveInvite`; nova seção "Convites ativos" (validade, copiar, revogar, criar novo) |
+| `app/group/settings.tsx` | Compartilha o **link** (não o token cru), exige convite ativo para compartilhar e separa "Novo convite" (só cria) da ação de compartilhar; nova seção "Convites ativos" (validade, copiar link, revogar, criar novo) |
 | `app/index.tsx` | Campo "Entrar" aceita token **ou** ID antigo (compatibilidade) — mesmo input, mesmo paste |
 | `i18n/translations.ts` | Textos de compartilhamento trocam "ID" por "código"; chaves novas para validade/revogação |
 | `app/_layout.tsx` | Nenhuma mudança obrigatória. Se o usuário quiser link clicável no futuro, `mysplit://join?t=` continua suportado |

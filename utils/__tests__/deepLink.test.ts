@@ -1,4 +1,4 @@
-import { extractJoinTarget } from '../deepLink';
+import { buildInviteUrl, extractJoinTarget } from '../deepLink';
 
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv'; // 22 chars url-safe
 
@@ -71,5 +71,18 @@ describe('extractJoinTarget', () => {
             kind: 'invite',
             token: TOKEN,
         });
+    });
+});
+
+describe('buildInviteUrl', () => {
+    it('monta o link publicado e o parser o reconhece de volta', () => {
+        const url = buildInviteUrl(TOKEN);
+
+        expect(url).toBe(`https://apps.mabesi.dev/mysplit/join.html?t=${TOKEN}`);
+        expect(extractJoinTarget(url)).toEqual({ kind: 'invite', token: TOKEN });
+    });
+
+    it('codifica o token em vez de concatenar cru', () => {
+        expect(buildInviteUrl('a b&c')).toContain('t=a%20b%26c');
     });
 });

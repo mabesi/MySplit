@@ -12,6 +12,7 @@ import { useSyncStatus } from '../hooks/useSyncStatus';
 import { SyncIndicator } from '../components/SyncIndicator';
 import { CurrencyPicker } from '../components/CurrencyPicker';
 import { isInviteToken } from '../services/InviteService';
+import { extractJoinTarget } from '../utils/deepLink';
 
 // Helper component for each group in the grid
 const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
@@ -187,16 +188,25 @@ export default function HomeScreen() {
         submittingRef.current = true;
         try {
 
-        // The same field accepts an invite token (22 url-safe chars) or a legacy
-        // group id, so links shared before the invite change keep working.
+        // The same field accepts the full invite link (what the share sheet
+        // sends), a bare invite token (22 url-safe chars) or a legacy group id,
+        // so links shared before the invite change keep working.
         const entry = joinId.trim();
-        const result = isInviteToken(entry)
-            ? await joinGroupWithToken(entry, userName)
-            : await joinGroup(entry, userName);
+        const parsed = extractJoinTarget(entry);
+        const inviteToken = parsed?.kind === 'invite'
+            ? parsed.token
+            : (isInviteToken(entry) ? entry : null);
+        const pastedGroupId = parsed?.kind === 'group' ? parsed.groupId : null;
 
-        // With a token the entered value is not the group id; the context
+        const result = inviteToken
+            ? await joinGroupWithToken(inviteToken, userName)
+            : await joinGroup(pastedGroupId ?? entry, userName);
+
+        // With a token/link the entered value is not the group id; the context
         // resolves it, so navigation must use the resolved id.
-        const targetGroupId = 'groupId' in result && result.groupId ? result.groupId : entry;
+        const targetGroupId = 'groupId' in result && result.groupId
+            ? result.groupId
+            : (pastedGroupId ?? entry);
 
         if (result.success) {
             setJoinId('');
@@ -526,7 +536,7 @@ export default function HomeScreen() {
                                                 autoCapitalize="none"
                                                 testID="input-join-code"
                                                 accessibilityLabel={i18n.t('inviteCodeLabel')}
-                                                accessibilityHint={i18n.t('shareInstructions')}
+                                                accessibilityHint={i18n.t('joinInputHint')}
                                                 returnKeyType="done"
                                             />
                                         </View>

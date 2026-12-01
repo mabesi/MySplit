@@ -10,6 +10,8 @@ import i18n from '../../i18n/translations';
 import { ScreenWrapper } from '../../components/ScreenWrapper';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
+import { buildInviteUrl } from '../../utils/deepLink';
+import { buildInviteShareMessage } from '../../utils/inviteShare';
 import {
     DEFAULT_INVITE_MAX_USES,
     DEFAULT_INVITE_TTL_HOURS,
@@ -68,6 +70,7 @@ export default function SettingsScreen() {
     const [inviteTtlHours, setInviteTtlHours] = useState<number>(DEFAULT_INVITE_TTL_HOURS);
     const [inviteMaxUses, setInviteMaxUses] = useState<number>(DEFAULT_INVITE_MAX_USES);
     const [inviteBusy, setInviteBusy] = useState(false);
+    const inviteBusyRef = useRef(false);
 
     const groupId = currentGroup?.id;
 
@@ -198,58 +201,97 @@ export default function SettingsScreen() {
         }
     };
 
-    const handleShareGroup = async (forceNew = false) => {
-        if (!currentGroup) return;
-        // Only the owner can create invites; the Firestore rule enforces the
-        // same thing, this is just the first line of defence.
-        if (!isOwner) return;
+    const shareNoticeFor = (invite: Invite) => {
+        // Show the confirmation at the top of the screen so the share sheet
+        // (anchored to the bottom) does not cover it.
+        if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
+        setShowShareNotice(true);
+        shareNoticeTimer.current = setTimeout(() => {
+            shareNoticeTimer.current = null;
+            setShowShareNotice(false);
+        }, 12000);
+
+        // The share sheet is opened by the effect above, once the notice has
+        // been painted, so both appear at the same time.
+        setPendingShareMessage(buildInviteShareMessage(currentGroup?.name ?? '', invite.id));
+    };
+
+    const shareInvite = async (invite: Invite) => {
+        // The link is what makes the invite clickable in WhatsApp/Telegram; the
+        // join page also exposes the raw code for channels that break links.
+        await Clipboard.setStringAsync(buildInviteUrl(invite.id));
+        shareNoticeFor(invite);
+        logger.debug('[Invite] Share message prepared');
+    };
+
+    const createInviteNow = async (): Promise<Invite | null> => {
+        if (!currentGroup || inviteBusyRef.current) return null;
+
+        inviteBusyRef.current = true;
+        setInviteBusy(true);
 
         try {
-            setInviteBusy(true);
-
-            // Reuse an active invite so repeated taps do not pile up tokens;
-            // "New invite" always creates a fresh one.
-            const active = forceNew ? undefined : invites.find((invite) => isInviteUsable(invite));
-            const invite = active ?? await createInvite({
+            const invite = await createInvite({
                 groupId: currentGroup.id,
                 groupName: currentGroup.name,
                 createdBy: userId,
                 ttlHours: inviteTtlHours,
                 maxUses: inviteMaxUses,
             });
-
-            await Clipboard.setStringAsync(invite.id);
             await loadInvites();
-
-            const message = i18n.t('shareGroupMessage', { groupName: currentGroup.name });
-            const instructions = i18n.t('shareInstructions');
-
-            // Show the confirmation at the top of the screen so the share sheet
-            // (anchored to the bottom) does not cover it.
-            if (shareNoticeTimer.current) clearTimeout(shareNoticeTimer.current);
-            setShowShareNotice(true);
-            shareNoticeTimer.current = setTimeout(() => {
-                shareNoticeTimer.current = null;
-                setShowShareNotice(false);
-            }, 12000);
-
-            // The share sheet is opened by the effect above, once the notice has
-            // been painted, so both appear at the same time.
-            // The code goes last, alone on its own line, so the recipient can
-            // long-press it in WhatsApp/Telegram and copy only the token.
-            setPendingShareMessage(`${message}\n\n${instructions}\n${invite.id}`);
-            logger.debug('[Invite] Share message prepared');
+            logger.debug('[Invite] Created invite');
+            return invite;
         } catch (error) {
             logger.error('Error creating invite:', error);
             Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
+            return null;
         } finally {
+            inviteBusyRef.current = false;
             setInviteBusy(false);
         }
     };
 
+    // Sharing never creates an invite behind the owner's back: without an
+    // active one, the alert offers to create it first.
+    const handleShareGroup = async () => {
+        if (!currentGroup || !isOwner) return;
+
+        const active = invites.find((invite) => isInviteUsable(invite, Date.now()));
+        if (!active) {
+            Alert.alert(
+                i18n.t('noActiveInviteTitle'),
+                i18n.t('noActiveInviteMessage'),
+                [
+                    { text: i18n.t('cancel'), style: 'cancel' },
+                    {
+                        text: i18n.t('createInvite'),
+                        onPress: async () => {
+                            const invite = await createInviteNow();
+                            if (invite) await shareInvite(invite);
+                        }
+                    }
+                ]
+            );
+            return;
+        }
+
+        try {
+            await shareInvite(active);
+        } catch (error) {
+            logger.error('Error sharing group:', error);
+            Alert.alert(i18n.t('error'), i18n.t('inviteInvalid'));
+        }
+    };
+
+    // "New invite" only creates it and lists it; sharing is its own action.
+    const handleCreateInvite = async () => {
+        await createInviteNow();
+    };
+
     const handleCopyInvite = async (token: string) => {
         try {
-            await Clipboard.setStringAsync(token);
+            // Copy the clickable link; the token stays visible for manual use.
+            await Clipboard.setStringAsync(buildInviteUrl(token));
             setCopiedToken(token);
 
             if (copyTimer.current) clearTimeout(copyTimer.current);
@@ -412,7 +454,7 @@ export default function SettingsScreen() {
                             <>
                                 <View style={styles.divider} />
 
-                                <TouchableOpacity style={styles.menuItem} onPress={() => handleShareGroup()}>
+                                <TouchableOpacity style={styles.menuItem} onPress={handleShareGroup}>
                                     <View style={styles.menuIcon}>
                                         <Ionicons name="share-outline" size={20} color="#35b288" />
                                     </View>
@@ -473,7 +515,7 @@ export default function SettingsScreen() {
 
                         <TouchableOpacity
                             style={styles.menuItem}
-                            onPress={() => handleShareGroup(true)}
+                            onPress={handleCreateInvite}
                             disabled={inviteBusy}
                             accessibilityRole="button"
                             accessibilityLabel={i18n.t('createInvite')}
@@ -608,10 +650,10 @@ export default function SettingsScreen() {
                     <Ionicons name="checkmark-circle" size={26} color="#16A34A" style={styles.shareNoticeIcon} />
                     <View style={styles.shareNoticeContent}>
                         <Text style={styles.shareNoticeTitle}>
-                            {i18n.t('groupIdCopied')}
+                            {i18n.t('inviteLinkCopied')}
                         </Text>
                         <Text style={styles.shareNoticeMessage}>
-                            {i18n.t('groupIdCopiedMessage')}
+                            {i18n.t('inviteLinkCopiedMessage')}
                         </Text>
                     </View>
                     <Ionicons name="close" size={20} color="#475569" style={styles.shareNoticeClose} />
