@@ -599,8 +599,44 @@ Maestro **2.13.0** reinstalado (`~/.maestro/bin`); dev client 1.0.2/6 no device 
 | 04 — cadeado some ao limpar acertos | `04-clear-settlements.yaml` | ✅ verde em 2026-11-24 (depende de estado) |
 | 05 — troca de idioma en → es → pt | `05-language.yaml` | ✅ verde (novo) |
 | 06 — Ajuda → Política de Privacidade abre no Chrome | `06-privacy-link.yaml` | ✅ verde (novo) |
-| 07 — modo avião / outbox | — | ❌ falta |
-| 08 — aprovar/rejeitar membro `pending` | — | ❌ falta |
+| 07 — modo avião / outbox | `05a/05b/05c-offline-*.yaml` | ✅ verde (novo) |
+| 08 — aprovar/rejeitar membro `pending` | `07a-create-group.yaml` + `07b-pending-members.yaml` | ✅ verde (novo) |
+| 09 — TalkBack | `08-talkback.yaml` | ✅ verde (novo) |
+
+**Como rodar os fluxos que dependem do aparelho:**
+
+```bash
+# offline/outbox (o Maestro não alterna a rede)
+maestro test .maestro/05a-offline-setup.yaml
+adb shell cmd connectivity airplane-mode enable
+maestro test .maestro/05b-offline-create.yaml
+adb shell cmd connectivity airplane-mode disable
+maestro test .maestro/05c-offline-sync.yaml
+
+# membro pendente (precisa de uma segunda conta; o app tem uma sessão por instalação)
+maestro test .maestro/07a-create-group.yaml
+# pegue o id no cabeçalho do grupo (ID: ...)
+npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente A"
+npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente B"
+maestro test .maestro/07b-pending-members.yaml
+# (o 07b aprova A, rejeita B e exclui o grupo)
+
+# TalkBack
+adb shell settings put secure enabled_accessibility_services \
+  "com.avast.android.mobilesecurity/.scanner.engine.shields.WebShieldAccessibilityService:com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
+adb shell settings put secure accessibility_enabled 1
+maestro test .maestro/08-talkback.yaml
+adb shell settings put secure accessibility_enabled 0
+```
+
+**Descobertas durante os fluxos:**
+
+| Achado | Detalhe |
+|---|---|
+| Indicador de sync não reage à perda de conexão | `computeSyncStatus` só roda quando chega um snapshot; offline o rótulo continua "Sincronizado" até a próxima atualização. O E2E não afirma o indicador offline; o modo avião é garantido pelo runner |
+| FAB engole o primeiro toque | Em telas recém-abertas a primeira tentativa às vezes cai durante um re-render; fluxos 05b e 08 repetem o toque quando o alvo não aparece |
+| TalkBack consome a tecla física de voltar | A navegação do fluxo 08 usa o botão da tela com `doubleTapOn`; o `Voltar` do app e o da barra do sistema têm o mesmo rótulo, então o toque é por porcentagem |
+| Prompt do sistema ao ligar o TalkBack | "Permitir que Acessibilidade envie notificações" aparece uma vez e engole o primeiro toque; foi aceito no aparelho de teste |
 
 **Correções no app para o fluxo 02:**
 
@@ -755,7 +791,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ⏳ aguardando | — | requer aprovação de mudança visual |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
-| 8 | 🟡 parcial | 2026-12-01 | Fluxos 01, 02, 03, 04, 05 e 06 verdes (02 destravado com testIDs e ajustes de teclado/scroll). Faltam: modo avião/outbox, membro pendente e TalkBack |
+| 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
 | 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
 | 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 

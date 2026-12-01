@@ -1,0 +1,55 @@
+appId: com.mabesi.mysplit
+---
+# E2E 05b — com o modo avião LIGADO: cria uma despesa offline.
+# Pré-requisito: 05a já criou o grupo "E2E OFFLINE" e o Metro continua
+# acessível por USB (adb reverse tcp:8081 tcp:8081).
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+- tapOn: "E2E OFFLINE"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 25000
+- waitForAnimationToEnd:
+    timeout: 5000
+# O indicador de sync só recalcula quando chega um snapshot; com a rede
+# desligada ele pode continuar mostrando o último estado. O modo avião é
+# garantido pelo runner (adb settings get global airplane_mode_on).
+
+- tapOn:
+    id: "fab-expand"
+# A primeira tentativa às vezes cai durante um re-render do grupo e é
+# engolida; repetir só quando o botão de despesa não apareceu.
+- runFlow:
+    when:
+      notVisible:
+        id: "fab-add-expense"
+    commands:
+      - tapOn:
+          id: "fab-expand"
+- extendedWaitUntil:
+    visible:
+      id: "fab-add-expense"
+    timeout: 10000
+- tapOn:
+    id: "fab-add-expense"
+- extendedWaitUntil:
+    visible: "Adicionar Despesa"
+    timeout: 10000
+- tapOn:
+    id: "input-expense-title"
+- inputText: "Cafe offline"
+- tapOn:
+    id: "input-expense-amount"
+- inputText: "10,00"
+- hideKeyboard
+- tapOn: "Testador"
+- tapOn: "Salvar"
+
+# A despesa entra otimista, mesmo sem servidor.
+- extendedWaitUntil:
+    visible: "Cafe offline"
+    timeout: 10000
+- assertVisible: "R\\$.*10,00"

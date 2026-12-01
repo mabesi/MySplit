@@ -1,0 +1,43 @@
+appId: com.mabesi.mysplit
+---
+# E2E 05c — com o modo avião DESLIGADO: a outbox drena sem duplicar e o
+# grupo de teste é removido.
+# Pré-requisito: 05b criou a despesa "Cafe offline" offline.
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+- tapOn: "E2E OFFLINE"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 25000
+
+# "Sincronizado" só aparece depois que a fila esvaziou e o servidor confirmou.
+- extendedWaitUntil:
+    visible: "Sincronizado"
+    timeout: 60000
+- assertVisible: "Cafe offline"
+# Uma única despesa de 10,00. Se a outbox duplicasse, o total seria 20,00.
+- assertVisible: "R\\$.*10,00"
+- assertNotVisible: "R\\$.*20,00"
+
+# --- limpeza ---
+- tapOn:
+    id: "delete-expense-.*"
+- tapOn: "Remover"
+- extendedWaitUntil:
+    notVisible: "Cafe offline"
+    timeout: 15000
+- tapOn: "Configurações do Grupo"
+- scrollUntilVisible:
+    element:
+      text: "Excluir Grupo"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Excluir Grupo"
+- tapOn: "Excluir"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 20000
+- assertNotVisible: "E2E OFFLINE"

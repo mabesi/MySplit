@@ -1,0 +1,54 @@
+appId: com.mabesi.mysplit
+---
+# E2E 07b — aprova um pedido pendente e rejeita outro.
+# Pré-requisitos:
+#   1. 07a criou o grupo "E2E PENDENTE";
+#   2. dois pedidos foram criados com scripts/seed-pending-member.ts
+#      ("Pendente A" e "Pendente B").
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+- tapOn: "E2E PENDENTE"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 25000
+
+- tapOn: "Configurações do Grupo"
+- extendedWaitUntil:
+    visible: "Membros"
+    timeout: 15000
+- tapOn: "Membros"
+- extendedWaitUntil:
+    visible: "Solicitações Pendentes"
+    timeout: 15000
+- assertVisible: "Pendente A"
+- assertVisible: "Pendente B"
+
+# --- aprovar ---
+- tapOn: "Aprovar: Pendente A"
+- assertVisible: "Pendente A"
+
+# --- rejeitar ---
+- tapOn: "Rejeitar: Pendente B"
+- tapOn: "Rejeitar"
+- extendedWaitUntil:
+    notVisible: "Solicitações Pendentes"
+    timeout: 15000
+- assertNotVisible: "Pendente B"
+- assertVisible: "Pendente A"
+
+# --- limpeza ---
+- pressKey: back
+- scrollUntilVisible:
+    element:
+      text: "Excluir Grupo"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Excluir Grupo"
+- tapOn: "Excluir"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 20000
+- assertNotVisible: "E2E PENDENTE"

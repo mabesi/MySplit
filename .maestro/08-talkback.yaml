@@ -1,0 +1,67 @@
+appId: com.mabesi.mysplit
+---
+# E2E 08 — TalkBack: percorre home → grupo → ajustes usando os rótulos de
+# acessibilidade. Com o TalkBack ligado, um toque apenas foca; a ativação é
+# um toque duplo (por isso doubleTapOn).
+#
+# Pré-requisitos:
+#   1. TalkBack habilitado no aparelho:
+#      adb shell settings put secure enabled_accessibility_services \
+#        "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService"
+#      adb shell settings put secure accessibility_enabled 1
+#   2. Um grupo existente (usamos CALDAS, o mesmo dos fluxos 03/04).
+#
+# Ao final, desligue o TalkBack para não deixar o aparelho falando:
+#   adb shell settings put secure accessibility_enabled 0
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 30000
+
+# Home → grupo
+- doubleTapOn: "CALDAS"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 25000
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible: "Total de Despesas"
+
+# Grupo → ajustes
+- doubleTapOn: "Configurações do Grupo"
+- extendedWaitUntil:
+    visible: "Membros"
+    timeout: 15000
+- assertVisible: "Compartilhar Grupo"
+
+# Ajustes → grupo → home. Com TalkBack, usar o botão da tela (a tecla física
+# é consumida pelo serviço). O tap por porcentagem evita a ambiguidade entre o
+# "Voltar" do app e o da barra de navegação do sistema.
+- doubleTapOn:
+    point: "9%,7%"
+# Com TalkBack a primeira tentativa às vezes é engolida durante a transição.
+- runFlow:
+    when:
+      notVisible:
+        id: "fab-expand"
+    commands:
+      - doubleTapOn:
+          point: "9%,7%"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- doubleTapOn:
+    point: "9%,7%"
+- runFlow:
+    when:
+      notVisible: "Meus Grupos"
+    commands:
+      - doubleTapOn:
+          point: "9%,7%"
+- extendedWaitUntil:
+    visible: "Meus Grupos"
+    timeout: 15000

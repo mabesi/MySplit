@@ -1,0 +1,67 @@
+appId: com.mabesi.mysplit
+---
+# E2E 07a — cria o grupo "E2E PENDENTE" (rede ligada).
+# Depois deste fluxo, crie dois pedidos pendentes com:
+#   npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente A"
+#   npx tsx scripts/seed-pending-member.ts --group <id> --name "Pendente B"
+# O <id> aparece no cabeçalho do grupo e no log do Metro:
+#   grep '\[CreateGroup\] Created group' <log do metro> | tail -1
+- openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
+- extendedWaitUntil:
+    visible:
+      id: "lang-pt"
+    timeout: 30000
+- tapOn:
+    id: "lang-pt"
+
+- runFlow:
+    when:
+      visible:
+        id: "home-toggle-create"
+    commands:
+      - tapOn:
+          id: "home-toggle-create"
+- extendedWaitUntil:
+    visible:
+      id: "input-group-name"
+    timeout: 15000
+
+- tapOn:
+    id: "input-group-name"
+- inputText: "E2E PENDENTE"
+- hideKeyboard
+- tapOn:
+    id: "input-your-name"
+- inputText: "Testador"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "select-currency"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "select-currency"
+- extendedWaitUntil:
+    visible:
+      id: "input-currency-search"
+    timeout: 10000
+- tapOn:
+    id: "input-currency-search"
+- inputText: "BRL"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      id: "currency-BRL"
+    timeout: 10000
+- tapOn:
+    id: "currency-BRL"
+- extendedWaitUntil:
+    visible: "BRL"
+    timeout: 10000
+- tapOn:
+    id: "button-create-group"
+- extendedWaitUntil:
+    visible:
+      id: "fab-expand"
+    timeout: 25000
+- assertVisible: "E2E PENDENTE"
