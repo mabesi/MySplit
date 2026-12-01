@@ -770,8 +770,9 @@ Aplicado nesta rodada, na ordem escolhida (layout primeiro):
 
 | Item | Antes | Depois |
 |---|---|---|
-| Ajuda na home | FAB flutuante cobrindo o formulário e a doação | ícone no cabeçalho, acima dos idiomas |
+| Ajuda na home | FAB flutuante cobrindo o formulário e a doação | ícone verde no cabeçalho, ao lado do idioma |
 | Cabeçalho da home | "Meus Grupos" num pill que parecia botão | título de seção + contador de grupos |
+| Seletor de idioma | três bandeiras fixas disputando o topo | botão com o idioma atual; ao tocar, os outros idiomas aparecem em pills |
 | Saldos | dois valores iguais, direção só pela cor | `+R$ / −R$` + "a receber" / "a pagar" + rótulo acessível |
 | Lista de despesas | linhas repetidas, data de 10px em cada linha | agrupamento por dia com subtotal no cabeçalho |
 | Estado vazio de despesas | texto cinza | ícone + botão "Adicionar despesa" |
@@ -783,7 +784,7 @@ Aplicado nesta rodada, na ordem escolhida (layout primeiro):
 | Campo de data | parecia input de texto | ícone de calendário + rótulo acessível |
 
 **Adiado (fora do escopo desta rodada):** busca/ordenação de despesas, detalhe por
-membro, CTA no estado vazio de convites e troca das bandeiras por chips compactos.
+membro e CTA no estado vazio de convites.
 
 **Verificado no device:** home (cabeçalho e contador), grupo (dias e subtotais),
 saldos com sinais, Ajustes com ID, modal com teclado aberto mostrando Salvar,

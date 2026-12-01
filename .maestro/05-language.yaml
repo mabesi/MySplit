@@ -1,12 +1,38 @@
 appId: com.mabesi.mysplit
 ---
-# Troca de idioma na home: en → es → pt, com os textos acompanhando.
+# Troca de idioma pelo menu do cabeçalho: o botão mostra o idioma atual e
+# expande os outros ao ser tocado.
 - openLink: "mysplit://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"
 - extendedWaitUntil:
     visible:
-      id: "lang-pt"
+      id: "button-language"
     timeout: 30000
 
+# Estado inicial determinístico: português.
+- tapOn:
+    id: "button-language"
+- runFlow:
+    when:
+      visible:
+        id: "lang-pt"
+    commands:
+      - tapOn:
+          id: "lang-pt"
+- runFlow:
+    when:
+      visible:
+        id: "lang-en"
+    commands:
+      - tapOn:
+          id: "button-language"
+
+# en
+- tapOn:
+    id: "button-language"
+- extendedWaitUntil:
+    visible:
+      id: "lang-en"
+    timeout: 10000
 - tapOn:
     id: "lang-en"
 - extendedWaitUntil:
@@ -16,6 +42,13 @@ appId: com.mabesi.mysplit
 - assertVisible: "Create"
 - assertVisible: "Join"
 
+# es
+- tapOn:
+    id: "button-language"
+- extendedWaitUntil:
+    visible:
+      id: "lang-es"
+    timeout: 10000
 - tapOn:
     id: "lang-es"
 - extendedWaitUntil:
@@ -25,6 +58,13 @@ appId: com.mabesi.mysplit
 - assertVisible: "Crear"
 - assertVisible: "Unirse"
 
+# pt
+- tapOn:
+    id: "button-language"
+- extendedWaitUntil:
+    visible:
+      id: "lang-pt"
+    timeout: 10000
 - tapOn:
     id: "lang-pt"
 - extendedWaitUntil:

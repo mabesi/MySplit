@@ -14,6 +14,17 @@ import { CurrencyPicker } from '../components/CurrencyPicker';
 import { isInviteToken } from '../services/InviteService';
 import { extractJoinTarget } from '../utils/deepLink';
 
+// Language menu: the button shows the current locale and expands to the others.
+const LANGUAGE_OPTIONS = [
+    { code: 'en', flag: '🇺🇸', label: 'English' },
+    { code: 'es', flag: '🇪🇸', label: 'Español' },
+    { code: 'pt', flag: '🇧🇷', label: 'Português' }
+] as const;
+
+function languageOption(code: string) {
+    return LANGUAGE_OPTIONS.find((option) => option.code === code) ?? LANGUAGE_OPTIONS[2];
+}
+
 // Helper component for each group in the grid
 const GroupListItem = React.memo(({ groupId }: { groupId: string }) => {
     const { getGroup, joinGroup, subscribeToGroup, userId } = useGroup();
@@ -123,6 +134,7 @@ export default function HomeScreen() {
     // buttons; on a fresh install it stays open.
     const [showForm, setShowForm] = useState(false);
     const [locale, setLocale] = useState(i18n.locale);
+    const [showLanguageMenu, setShowLanguageMenu] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     // Two quick taps used to create two groups: the id is random and the
     // provider only re-renders after the next frame. A ref is synchronous.
@@ -155,6 +167,7 @@ export default function HomeScreen() {
     const changeLanguage = async (lang: string) => {
         const normalized = await setAppLocale(lang);
         setLocale(normalized);
+        setShowLanguageMenu(false);
     };
 
     const handleCreate = async () => {
@@ -311,55 +324,55 @@ export default function HomeScreen() {
                                 />
                             </View>
 
-                            {/* Column 2: Help + Flags */}
-                            <View style={styles.flagsColumn}>
+                            {/* Column 2: Help + language menu */}
+                            <View style={styles.headerActions}>
                                 <TouchableOpacity
-                                    style={styles.helpButton}
+                                    style={[styles.headerActionButton, styles.helpButton]}
                                     onPress={() => router.push('/help')}
                                     testID="button-help"
                                     accessibilityRole="button"
                                     accessibilityLabel={i18n.t('help')}
                                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 >
-                                    <Ionicons name="help-circle-outline" size={24} color="#94A3B8" />
+                                    <Ionicons name="help-circle-outline" size={22} color="#35B288" />
                                 </TouchableOpacity>
-                                <View style={styles.languageSwitcher}>
-                                    <TouchableOpacity
-                                        style={[styles.langButton, locale === 'en' && styles.activeLang]}
-                                        onPress={() => changeLanguage('en')}
-                                        testID="lang-en"
-                                        accessibilityRole="radio"
-                                        accessibilityState={{ selected: locale === 'en' }}
-                                        accessibilityLabel="English"
-                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                                    >
-                                        <Text style={styles.flagEmoji}>🇺🇸</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.langButton, locale === 'es' && styles.activeLang]}
-                                        onPress={() => changeLanguage('es')}
-                                        testID="lang-es"
-                                        accessibilityRole="radio"
-                                        accessibilityState={{ selected: locale === 'es' }}
-                                        accessibilityLabel="Español"
-                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                                    >
-                                        <Text style={styles.flagEmoji}>🇪🇸</Text>
-                                    </TouchableOpacity>
-                                    <TouchableOpacity
-                                        style={[styles.langButton, locale === 'pt' && styles.activeLang]}
-                                        onPress={() => changeLanguage('pt')}
-                                        testID="lang-pt"
-                                        accessibilityRole="radio"
-                                        accessibilityState={{ selected: locale === 'pt' }}
-                                        accessibilityLabel="Português"
-                                        hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                                    >
-                                        <Text style={styles.flagEmoji}>🇧🇷</Text>
-                                    </TouchableOpacity>
-                                </View>
+
+                                <TouchableOpacity
+                                    style={[styles.headerActionButton, styles.languageButton]}
+                                    onPress={() => setShowLanguageMenu((open) => !open)}
+                                    testID="button-language"
+                                    accessibilityRole="button"
+                                    accessibilityState={{ expanded: showLanguageMenu }}
+                                    accessibilityLabel={`${i18n.t('language')}: ${languageOption(locale).label}`}
+                                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                >
+                                    <Text style={styles.flagEmoji}>{languageOption(locale).flag}</Text>
+                                    <Ionicons
+                                        name={showLanguageMenu ? 'chevron-up' : 'chevron-down'}
+                                        size={12}
+                                        color="#94A3B8"
+                                    />
+                                </TouchableOpacity>
                             </View>
                         </View>
+
+                        {showLanguageMenu && (
+                            <View style={styles.languageMenuRow}>
+                                {LANGUAGE_OPTIONS.filter((option) => option.code !== locale).map((option) => (
+                                    <TouchableOpacity
+                                        key={option.code}
+                                        style={styles.languageOptionButton}
+                                        onPress={() => changeLanguage(option.code)}
+                                        testID={`lang-${option.code}`}
+                                        accessibilityRole="radio"
+                                        accessibilityLabel={option.label}
+                                    >
+                                        <Text style={styles.languageOptionFlag}>{option.flag}</Text>
+                                        <Text style={styles.languageOptionText}>{option.label}</Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        )}
 
                         {/* Subtitle below header */}
                         <Text style={styles.subtitle}>{i18n.t('appSubtitle')}</Text>
@@ -645,38 +658,58 @@ const styles = StyleSheet.create({
         width: '90%', // 90% of the column
         height: 70,
     },
-    flagsColumn: {
+    headerActions: {
         flex: 0.35,
-        alignItems: 'flex-end',
-        justifyContent: 'center',
-        gap: 8,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 10,
     },
-    helpButton: {
-        width: 34,
-        height: 34,
-        borderRadius: 17,
+    headerActionButton: {
+        width: 38,
+        height: 38,
+        borderRadius: 19,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(30, 41, 59, 0.6)',
-    },
-    languageSwitcher: {
         flexDirection: 'row',
-        backgroundColor: 'rgba(30, 41, 59, 0.5)',
-        borderRadius: 20,
-        padding: 4,
-        width: '100%', // Occupy space
-        maxWidth: 140, // Limit width so it doesn't stretch too much if column is huge
-        justifyContent: 'space-around',
+        gap: 3,
     },
-    langButton: {
-        padding: 4,
-        borderRadius: 16,
+    helpButton: {
+        backgroundColor: 'rgba(53, 178, 136, 0.18)',
     },
-    activeLang: {
-        backgroundColor: 'rgba(71, 243, 200, 0.84)',
+    languageButton: {
+        backgroundColor: 'rgba(30, 41, 59, 0.85)',
+        borderWidth: 1,
+        borderColor: 'rgba(148, 163, 184, 0.25)',
+    },
+    languageMenuRow: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 8,
+    },
+    languageOptionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 14,
+        backgroundColor: '#1E293B',
+        borderWidth: 1,
+        borderColor: '#334155',
+    },
+    languageOptionFlag: {
+        fontSize: 18,
+    },
+    languageOptionText: {
+        color: '#F8FAFC',
+        fontSize: 14,
+        fontWeight: '600',
     },
     flagEmoji: {
-        fontSize: 18,
+        fontSize: 20,
     },
     subtitle: {
         fontSize: 14,

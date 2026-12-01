@@ -6,6 +6,7 @@ const i18n = new I18n({
     en: {
         appName: "MySplit",
         appSubtitle: "Manage shared expenses effortlessly",
+        language: "Language",
         create: "Create",
         join: "Join",
         groupNamePlaceholder: "Group Name (e.g. Vegas Trip)",
@@ -197,6 +198,7 @@ const i18n = new I18n({
     es: {
         appName: "MySplit",
         appSubtitle: "Gestiona gastos compartidos fácilmente",
+        language: "Idioma",
         create: "Crear",
         join: "Unirse",
         groupNamePlaceholder: "Nombre del grupo (ej. Viaje a Vegas)",
@@ -388,6 +390,7 @@ const i18n = new I18n({
     pt: {
         appName: "MySplit",
         appSubtitle: "Gerencie despesas compartilhadas facilmente",
+        language: "Idioma",
         create: "Criar",
         join: "Entrar",
         groupNamePlaceholder: "Nome do Grupo (ex. Férias Nordeste)",
