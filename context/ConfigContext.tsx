@@ -8,7 +8,7 @@ interface ConfigContextType extends AppConfig {
 const defaultConfig: AppConfig = {
     realAds: false,
     launched: '2025-12-04', // Fallback
-    updated: '2025-12-04'  // Fallback
+    updated: '2026-12-02'  // Fallback
 };
 
 const ConfigContext = createContext<ConfigContextType>({
