@@ -6,11 +6,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import i18n from '../i18n/translations';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { useRewardedAd } from '../hooks/useRewardedAd';
-import { useConfig } from '../context/ConfigContext';
 
 export default function DonateScreen() {
     const router = useRouter();
-    const { realAds } = useConfig();
+    // The hook picks the official test unit while `realAds` is false (or the
+    // config is still loading) and the real unit once it is true.
     const { loaded, rewardReceived, showAd, resetReward } = useRewardedAd();
 
     const handleDonate = () => {
@@ -91,32 +91,27 @@ export default function DonateScreen() {
                     </LinearGradient>
                 </TouchableOpacity>
 
-                {/* Only show ad option if realAds is enabled */}
-                {realAds && (
-                    <>
-                        <View style={styles.separator}>
-                            <View style={styles.separatorLine} />
-                            <Text style={styles.separatorText}>{i18n.t('or')}</Text>
-                            <View style={styles.separatorLine} />
-                        </View>
+                <View style={styles.separator}>
+                    <View style={styles.separatorLine} />
+                    <Text style={styles.separatorText}>{i18n.t('or')}</Text>
+                    <View style={styles.separatorLine} />
+                </View>
 
-                        <TouchableOpacity
-                            style={[styles.adButton, !loaded && styles.adButtonDisabled]}
-                            onPress={handleWatchAd}
-                            disabled={!loaded}
-                        >
-                            <LinearGradient
-                                colors={loaded ? ['#10B981', '#059669'] : ['#475569', '#334155']}
-                                style={styles.gradientButton}
-                            >
-                                <Ionicons name="play-circle" size={24} color={loaded ? '#0F172A' : 'white'} style={{ marginRight: 8 }} />
-                                <Text style={[styles.adButtonText, !loaded && styles.adButtonTextDisabled]}>
-                                    {loaded ? i18n.t('watchAd') : i18n.t('loadingAd')}
-                                </Text>
-                            </LinearGradient>
-                        </TouchableOpacity>
-                    </>
-                )}
+                <TouchableOpacity
+                    style={[styles.adButton, !loaded && styles.adButtonDisabled]}
+                    onPress={handleWatchAd}
+                    disabled={!loaded}
+                >
+                    <LinearGradient
+                        colors={loaded ? ['#10B981', '#059669'] : ['#475569', '#334155']}
+                        style={styles.gradientButton}
+                    >
+                        <Ionicons name="play-circle" size={24} color={loaded ? '#0F172A' : 'white'} style={{ marginRight: 8 }} />
+                        <Text style={[styles.adButtonText, !loaded && styles.adButtonTextDisabled]}>
+                            {loaded ? i18n.t('watchAd') : i18n.t('loadingAd')}
+                        </Text>
+                    </LinearGradient>
+                </TouchableOpacity>
             </View>
         </ScreenWrapper>
     );

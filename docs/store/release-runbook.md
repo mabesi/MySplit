@@ -117,9 +117,11 @@ unzip -p build.aab base/manifest/AndroidManifest.xml | strings | grep -E "RECORD
 
 - Se `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` não estiver no build, o app usa o ID de
   teste do Google — confira o meta-data acima.
-- `appconfig.json` (`realAds`) decide se o anúncio aparece. Hoje
-  `https://apps.mabesi.dev/appconfig.json` tem `realAds: false` para o MySplit,
-  então a tela de doação **não mostra** o botão de anúncio.
+- `appconfig.json` (`realAds`) decide **qual unidade** o app usa: com `false`
+  (estado atual em `https://apps.mabesi.dev/appconfig.json`) a tela de doação
+  mostra o botão com a unidade de **teste** do Google ("Anúncio de teste");
+  com `true` usa `EXPO_PUBLIC_ADMOB_REWARDED_ID`. Antes de abrir o rollout,
+  mude para `true` — produção não deve exibir anúncio de teste.
 
 ## 5. Release de produção
 
