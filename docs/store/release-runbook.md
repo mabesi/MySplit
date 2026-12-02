@@ -26,9 +26,12 @@ npx eas-cli build --platform android --profile production
 
 - Perfil `production`: `buildType: app-bundle`, `autoIncrement: true`,
   `appVersionSource: remote` (o EAS decide o próximo `versionCode`).
-- O app está em `versionName 1.0.2`. O `versionCode` remoto do EAS está em 7,
-  então o próximo build sai com **8** (o EAS incrementa). `versionCode` não
-  fica mais no `app.config.ts` (era ignorado e gerava aviso).
+- O app está em `versionName 1.0.1`. A Play Console está na release
+  `MySplit 1.0.0`; a próxima é `MySplit 1.0.1`. O `versionCode` remoto do EAS
+  está em 7, então o build sai com **8**. `versionCode` não fica mais no
+  `app.config.ts` (era ignorado e gerava aviso).
+- As notas por idioma estão em `docs/store/release-notes.md` (histórico, com o
+  texto pronto para colar).
 - O build gera um AAB assinado com a **upload key** do EAS; o Google re-assina
   com a **Play App Signing key**.
 
@@ -38,8 +41,8 @@ A faixa de teste já existe; não é preciso recriar o app nem a ficha.
 
 1. Play Console → **Test and release → Closed testing → Create new release**.
 2. Envie o `.aab` baixado do EAS (substitui a versão anterior).
-3. Na nota da versão, resuma o que mudou: edição de despesas, convite por
-   link, uso offline e ajustes de acessibilidade/contraste.
+3. Na nota da versão, use o bloco de `docs/store/release-notes.md`
+   (`MySplit 1.0.1`, em pt-BR/en-US/es-ES).
 4. Envie para revisão e instale pelo link do teste.
 5. Rode o smoke:
 

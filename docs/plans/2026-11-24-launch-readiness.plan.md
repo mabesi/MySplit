@@ -684,7 +684,7 @@ adb shell settings put secure accessibility_enabled 0
 | Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md`; a ficha já existe e está preenchida — conferir os deltas e reenviar se o console pedir |
 | `assetlinks.json` / AASA + página `/join.html` | ✅ dev / ⚠️ produção | **Etapa 3d** — publicado e validado no device; falta o SHA-256 do Play App Signing (só existe depois do AAB) |
 | `firebase.json` + indexes | ✅ versionados | `npm run deploy:rules` publica regras e índices; o CI roda a suíte de regras, sem deploy |
-| Versão | ✅ 1.0.2 (EAS remoto 7, próximo 8) | `versionCode` removido do `app.config.ts` (era ignorado com `appVersionSource: remote`); build de produção sai com 8 |
+| Versão | ✅ 1.0.1 (Play atual 1.0.0; EAS remoto 7, próximo 8) | `versionCode` fora do `app.config.ts`; notas e histórico em `docs/store/release-notes.md` |
 | Build AAB | — | `eas build --profile production` + smoke; passo a passo em `docs/store/release-runbook.md` |
 | Permissões | ✅ limpas (2026-12-01) | `blockedPermissions` para `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW`; prebuild de verificação não declara nenhuma das duas |
 | CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) + job de regras no emulador; deploy fica fora do CI |
