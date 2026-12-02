@@ -681,11 +681,11 @@ adb shell settings put secure accessibility_enabled 0
 | Item | Estado | Ação |
 |---|---|---|
 | Política de privacidade | ✅ linkada no app (2026-12-01) | Arquivo publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html`. Link novo em **Ajuda** (`constants/links.ts`, `testID="link-privacy-policy"`); falta só colar a URL na ficha da Play Console |
-| Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md`; a ficha já existe e está preenchida — conferir os deltas e reenviar se o console pedir |
+| Data Safety / App Privacy | ✅ ficha aceita | `docs/store/data-safety.md` mantido como referência; revisar a cada mudança de SDK/dados |
 | `assetlinks.json` / AASA + página `/join.html` | ✅ dev e produção | **Etapa 3d** — página publicada e validada; SHA-256 do Play App Signing (`68:56:…:7A:1F`) adicionado e verificado em `apps.mabesi.dev/.well-known/assetlinks.json` |
 | `firebase.json` + indexes | ✅ versionados | `npm run deploy:rules` publica regras e índices; o CI roda a suíte de regras, sem deploy |
 | Versão | ✅ 1.0.1 / 8 gerado | AAB de produção no EAS (`ed63f093`), verificado: AdMob real, sem RECORD_AUDIO/SYSTEM_ALERT_WINDOW, env de produção no bundle; aguardando upload |
-| Build AAB | — | `eas build --profile production` + smoke; passo a passo em `docs/store/release-runbook.md` |
+| Build AAB | ✅ 1.0.1/9 publicado | Teste fechado ativo; runbook em `docs/store/release-runbook.md` |
 | Permissões | ✅ limpas (2026-12-01) | `blockedPermissions` para `RECORD_AUDIO` e `SYSTEM_ALERT_WINDOW`; prebuild de verificação não declara nenhuma das duas |
 | CI | ✅ presente | `.github/workflows/ci.yml` (Etapa 0) + job de regras no emulador; deploy fica fora do CI |
 
@@ -700,10 +700,14 @@ adb shell settings put secure accessibility_enabled 0
 | Testes | Suíte de paridade de chaves em `i18n/__tests__/translations.test.ts` (3 testes): locales, mesmas chaves em en/es/pt, textos novos |
 | Qualidade | 216 testes / 19 suítes verdes; `tsc --noEmit` e `eslint .` limpos |
 
-**Ainda manual (não dá para fazer por código):** AAB de produção, fingerprint do
-Play App Signing no `assetlinks.json` e atualização da ficha existente (Data
-Safety, capturas e nota da versão). O app já tem uma ficha criada e uma versão
-anterior de teste fechado, nunca testada; esta será a primeira rodada de teste.
+**Estado (2026-12-02):** build 1.0.1/9 publicado no teste fechado e instalado
+pela Play; fingerprint de produção no `assetlinks.json`; link verificado
+(`pm get-app-links` = verified). Aguardando o feedback dos testadores.
+
+**Antes do rollout de produção:** colocar `realAds: true` no
+`appconfig.json` (hoje o teste mostra anúncio de teste) e revalidar a ficha de
+anúncios. O R8 está desligado no release; reativar só com keep rules para
+`androidx.work`/`androidx.room` e um build de teste.
 
 **Aceite:** AAB instalado do EAS roda os 8 fluxos da Etapa 8; ficha da loja sem pendências de política.
 
@@ -873,7 +877,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 6 | ✅ concluída | 2026-12-01 | Contraste WCAG AA nos CTAs, chips, avatares, placeholders e textos secundários; screenshot revisado |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
-| 9 | 🟡 parcial (build 9 em andamento) | 2026-12-02 | Build 8 (R8 ligado) travava na abertura por WorkManager/Room; R8 desligado via plugin e build 9 gerado para substituir. | 1.0.1/8 enviado ao teste fechado; política, permissões e fingerprint prontos; Google confirma `linked: true` para o fingerprint de produção. Falta instalar e validar o link no build da loja |
+| 9 | ✅ concluída | 2026-12-02 | 1.0.1/9 publicado no teste fechado, instalado pela Play (assinatura `68:56`), link verificado e deep link preenchendo o token. Aguardando testadores | 1.0.1/8 enviado ao teste fechado; política, permissões e fingerprint prontos; Google confirma `linked: true` para o fingerprint de produção. Falta instalar e validar o link no build da loja |
 | 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 
 ---
