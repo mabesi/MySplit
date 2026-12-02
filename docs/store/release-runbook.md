@@ -117,6 +117,10 @@ unzip -p build.aab base/manifest/AndroidManifest.xml | strings | grep -E "RECORD
 
 - Se `EXPO_PUBLIC_ADMOB_ANDROID_APP_ID` não estiver no build, o app usa o ID de
   teste do Google — confira o meta-data acima.
+- O app guarda a última config válida em disco. Se `appconfig.json` falhar
+  (offline, timeout de 5s, HTTP de erro ou JSON inválido), usa esse cache; sem
+  cache, cai no padrão `realAds: false` (anúncio de teste) e datas fixas de
+  fallback.
 - `appconfig.json` (`realAds`) decide **qual unidade** o app usa: com `false`
   (estado atual em `https://apps.mabesi.dev/appconfig.json`) a tela de doação
   mostra o botão com a unidade de **teste** do Google ("Anúncio de teste");
