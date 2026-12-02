@@ -873,7 +873,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 6 | ✅ concluída | 2026-12-01 | Contraste WCAG AA nos CTAs, chips, avatares, placeholders e textos secundários; screenshot revisado |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
-| 9 | 🟡 parcial (enviado ao teste) | 2026-12-01 | 1.0.1/8 enviado ao teste fechado; política, permissões e fingerprint prontos; Google confirma `linked: true` para o fingerprint de produção. Falta instalar e validar o link no build da loja |
+| 9 | 🟡 parcial (build 9 em andamento) | 2026-12-02 | Build 8 (R8 ligado) travava na abertura por WorkManager/Room; R8 desligado via plugin e build 9 gerado para substituir. | 1.0.1/8 enviado ao teste fechado; política, permissões e fingerprint prontos; Google confirma `linked: true` para o fingerprint de produção. Falta instalar e validar o link no build da loja |
 | 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 
 ---

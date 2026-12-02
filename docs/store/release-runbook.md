@@ -105,6 +105,8 @@ A ficha já está preenchida; confira apenas os pontos afetados por esta versão
 
 ### Store listing (atualizar capturas)
 
+- [ ] **App abre** (o build 8 passou no upload e travava na abertura; valide o
+      novo build instalado pela Play antes de liberar).
 - [ ] **Capturas**: a home, o cabeçalho do grupo (ID removido, dias agrupados),
       os saldos (+/− e "a receber/a pagar") e o menu de idioma mudaram. Usar
       dados de exemplo, nunca reais.
@@ -112,6 +114,13 @@ A ficha já está preenchida; confira apenas os pontos afetados por esta versão
 - [ ] Nome, ícone, feature graphic, categoria e país já estão definidos.
 
 ## 4.1 Conferências no AAB (antes de publicar)
+
+> **Regressão conhecida (build 8):** o release com R8 ligado
+> (`android.enableMinifyInReleaseBuilds=true`, padrão do Expo SDK 58) travava na
+> abertura com `Failed to create an instance of androidx.work.impl.WorkDatabase`
+> — WorkManager 2.7 vem do `play-services-ads` e o Room gerado era removido pelo
+> R8. O plugin `plugins/withMinifyDisabled.js` força a propriedade para `false`.
+> **Sempre instale o AAB e abra o app** antes de liberar para testadores.
 
 ```bash
 # ID do AdMob realmente embutido (público, não é segredo)
