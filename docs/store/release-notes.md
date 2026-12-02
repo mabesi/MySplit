@@ -23,8 +23,9 @@ versão em Ajuda/Configurações.
 |---|---|
 | versionName | 1.0.1 |
 | versionCode | 8 (EAS remoto 7 + autoIncrement) |
-| Status | a publicar no teste fechado |
-| Data | — |
+| Status | AAB gerado, aguardando upload no teste fechado |
+| Build | EAS `ed63f093-15db-4fd5-8e17-384cffb3c322` · AAB 69 MB · 2026-12-01 |
+| AAB | https://expo.dev/artifacts/eas/M3fjZ9cijdGEV1AnfqAezPd2Muw7SMpHavtMUa9_o2Q.aab |
 
 <pt-BR>
 Novidades desta versão:
@@ -69,6 +70,7 @@ Novedades:
 | versionCode | 4 (build de 2025-12-04) |
 | Status | publicado no teste interno |
 | Data | 2025-12 |
+| Build | 1.0.0 / versionCode 4 (EAS, 2025-12-04) |
 
 <pt-BR>
 Lançamento da primeira versão para testes internos!
