@@ -682,7 +682,7 @@ adb shell settings put secure accessibility_enabled 0
 |---|---|---|
 | Política de privacidade | ✅ linkada no app (2026-12-01) | Arquivo publicado em `https://apps.mabesi.dev/mysplit/privacy_policy.html`. Link novo em **Ajuda** (`constants/links.ts`, `testID="link-privacy-policy"`); falta só colar a URL na ficha da Play Console |
 | Data Safety / App Privacy | 📝 rascunho pronto | `docs/store/data-safety.md`; a ficha já existe e está preenchida — conferir os deltas e reenviar se o console pedir |
-| `assetlinks.json` / AASA + página `/join.html` | ✅ dev / ⚠️ produção | **Etapa 3d** — publicado e validado no device; falta o SHA-256 do Play App Signing (só existe depois do AAB) |
+| `assetlinks.json` / AASA + página `/join.html` | ✅ dev e produção | **Etapa 3d** — página publicada e validada; SHA-256 do Play App Signing (`68:56:…:7A:1F`) adicionado e verificado em `apps.mabesi.dev/.well-known/assetlinks.json` |
 | `firebase.json` + indexes | ✅ versionados | `npm run deploy:rules` publica regras e índices; o CI roda a suíte de regras, sem deploy |
 | Versão | ✅ 1.0.1 / 8 gerado | AAB de produção no EAS (`ed63f093`), verificado: AdMob real, sem RECORD_AUDIO/SYSTEM_ALERT_WINDOW, env de produção no bundle; aguardando upload |
 | Build AAB | — | `eas build --profile production` + smoke; passo a passo em `docs/store/release-runbook.md` |
@@ -867,13 +867,13 @@ Etapa 7 (i18n/estados) ───────────────────
 | 3c | ✅ concluída | 2026-11-24 | Fluxo validado ponta a ponta em 2 aparelhos: convite → solicitação → aprovação → membro ativo |
 | 3f | ✅ concluída (sem TTL) | 2026-12-01 | Campos + auto-saída + regra + `scripts/purge-expired-groups.ts` (mensal, dry-run padrão, validado no emulador). TTL fica para quando o Blaze liberar |
 | 3e | ✅ concluída | 2026-11-24 | Política de exclusão com acertos: despesa anterior a acerto fica bloqueada; acerto só o dono exclui |
-| 3d | ✅ concluída (dev) | 2026-11-24 | App Link verificado no device e abrindo o app com o token preenchido; falta só o fingerprint do Play App Signing para produção |
+| 3d | ✅ concluída | 2026-12-01 | App Link verificado no device; fingerprint do Play App Signing (build 1.0.1/8) publicado no `assetlinks.json` do repo `apps` e conferido no domínio. Falta só revalidar com o app instalado pela Play |
 | 4 | ✅ concluída | 2026-11-25 | 6/6: provider de 1.050 → 191 linhas em 7 hooks, sem mudança de comportamento |
 | 5 | ✅ concluída | 2026-11-24 | Acessibilidade sem mudança visual: rótulos, papéis, estados, `onRequestClose` e `hitSlop` |
 | 6 | ✅ concluída | 2026-12-01 | Contraste WCAG AA nos CTAs, chips, avatares, placeholders e textos secundários; screenshot revisado |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
-| 9 | 🟡 parcial (código concluído) | 2026-12-01 | Link da política em Ajuda, permissões bloqueadas, versão 1.0.2/6, paridade de i18n testada. Faltam itens manuais: Data Safety, AAB e fingerprint do Play App Signing |
+| 9 | 🟡 parcial (AAB gerado) | 2026-12-01 | Política linkada, permissões limpas, 1.0.1/8 gerado e verificado, fingerprint de produção publicado. Falta: upload na Play e revisão da ficha |
 | 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 
 ---
@@ -993,7 +993,10 @@ O dev client novo também trouxe o `expo-crypto`, então o fallback inseguro de
 token deixou de ser usado: convites criados a partir de agora usam CSPRNG real.
 
 
-**Pendente:** adicionar o SHA-256 do **Play App Signing** ao array quando o AAB de produção for assinado pelo Google — sem isso o link funciona em teste e falha no app publicado.
+**Feito (2026-12-01):** o SHA-256 do **Play App Signing** do build 1.0.1/8
+(`68:56:07:…:7A:1F`) foi adicionado ao array em `apps/.well-known/assetlinks.json`
+(repo `apps`, commit `61aa87b`); o domínio já serve os dois fingerprints (dev e
+produção). Revalidar com o AAB instalado pela Play quando o upload for feito.
 
 #### Estado verificado (2026-11-24)
 

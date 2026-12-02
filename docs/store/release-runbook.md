@@ -60,6 +60,8 @@ estiver no `assetlinks.json` do domínio.
 
 1. Play Console → **Release → Setup → App integrity → App signing key
    certificate** → copie o **SHA-256**.
+   O fingerprint do build 1.0.1/8 (`68:56:07:…:7A:1F`) já foi publicado no
+   repositório `apps`; refaça este passo apenas se a chave do Play mudar.
 2. No repositório `apps` (fora deste projeto), adicione o fingerprint ao
    statement do MySplit em `.well-known/assetlinks.json` (mantenha os
    fingerprints existentes; é um array):
