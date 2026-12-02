@@ -121,6 +121,17 @@ A ficha já está preenchida; confira apenas os pontos afetados por esta versão
 > — WorkManager 2.7 vem do `play-services-ads` e o Room gerado era removido pelo
 > R8. O plugin `plugins/withMinifyDisabled.js` força a propriedade para `false`.
 > **Sempre instale o AAB e abra o app** antes de liberar para testadores.
+>
+> Sem gastar um `versionCode` da Play, dá para validar a abertura localmente:
+> ```bash
+> java -jar bundletool.jar build-apks --bundle=app.aab --output=app.apks --mode=universal \
+>   --ks=android/app/debug.keystore --ks-key-alias=androiddebugkey \
+>   --ks-pass=pass:android --key-pass=pass:android
+> unzip -o app.apks universal.apk && adb install -r universal.apk
+> ```
+> O APK fica assinado com a debug key: serve só para o teste de crash (o link
+> do domínio não verifica e alguns antivírus dão falso positivo). Desinstale
+> antes de instalar o build da Play.
 
 ```bash
 # ID do AdMob realmente embutido (público, não é segredo)

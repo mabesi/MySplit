@@ -23,9 +23,11 @@ versão em Ajuda/Configurações.
 |---|---|
 | versionName | 1.0.1 |
 | versionCode | 8 (EAS remoto 7 + autoIncrement) |
-| Status | build 8 (com R8) travava na abertura; substituído pelo build 9 |
+| Status | build 9 validado localmente; aguardando upload no teste fechado |
 | Build | 8: EAS `ed63f093` (descartado) · 9: EAS `43a2c327` |
+| AAB 9 | https://expo.dev/artifacts/eas/N5TTFzAyK8cqNWSv2i37hktOMy9jrRCVvbjMVoeY6uk.aab |
 | Correção | R8 desligado no release (`plugins/withMinifyDisabled.js`) — WorkManager/Room do AdMob quebrava na inicialização |
+| Verificação | AAB 9 convertido em APK universal, instalado no `0082022511`: abre, não há `WorkDatabase`/FATAL e o deep link preenche o token |
 
 <pt-BR>
 Novidades desta versão:
