@@ -50,6 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         favicon: "./assets/favicon.png"
     },
     plugins: [
+        "./plugins/withMinifyDisabled",
         "expo-router",
         "expo-font",
         [
