@@ -873,7 +873,7 @@ Etapa 7 (i18n/estados) ───────────────────
 | 6 | ✅ concluída | 2026-12-01 | Contraste WCAG AA nos CTAs, chips, avatares, placeholders e textos secundários; screenshot revisado |
 | 7 | ✅ concluída (exceto feedback pós-exclusão) | 2026-11-24 | Strings fora do catálogo, fallbacks mortos, data formatada, duplo submit, teclado |
 | 8 | ✅ concluída | 2026-12-01 | Fluxos 01–09 verdes no `0082022511`, incluindo offline/outbox, membro pendente (com `scripts/seed-pending-member.ts`) e TalkBack |
-| 9 | 🟡 parcial (AAB gerado) | 2026-12-01 | Política linkada, permissões limpas, 1.0.1/8 gerado e verificado, fingerprint de produção publicado. Falta: upload na Play e revisão da ficha |
+| 9 | 🟡 parcial (enviado ao teste) | 2026-12-01 | 1.0.1/8 enviado ao teste fechado; política, permissões e fingerprint prontos; Google confirma `linked: true` para o fingerprint de produção. Falta instalar e validar o link no build da loja |
 | 10 | ✅ concluída | 2026-12-01 | Despesa editável (criador/dono, sem acerto posterior), quitação imutável (nem o dono edita), home recolhida com botões Criar/Entrar, nome+moeda na mesma linha; regras deployadas |
 
 ---
@@ -995,8 +995,10 @@ token deixou de ser usado: convites criados a partir de agora usam CSPRNG real.
 
 **Feito (2026-12-01):** o SHA-256 do **Play App Signing** do build 1.0.1/8
 (`68:56:07:…:7A:1F`) foi adicionado ao array em `apps/.well-known/assetlinks.json`
-(repo `apps`, commit `61aa87b`); o domínio já serve os dois fingerprints (dev e
-produção). Revalidar com o AAB instalado pela Play quando o upload for feito.
+(repo `apps`, commit `61aa87b`); o domínio serve os dois fingerprints (dev e
+produção). A API `assetlinks:check` do Google responde **`linked: true`** para
+`https://apps.mabesi.dev` + pacote + fingerprint de produção. Falta apenas
+instalar o AAB pela Play e ver `pm get-app-links` como `verified`.
 
 #### Estado verificado (2026-11-24)
 
