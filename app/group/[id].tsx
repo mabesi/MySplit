@@ -36,7 +36,7 @@ function expenseDisplayDate(expense: any): string {
 export default function GroupDetails() {
     const { id, autoAddMemberName } = useLocalSearchParams<{ id: string; autoAddMemberName?: string }>();
     const router = useRouter();
-    const { currentGroup, joinGroup, subscribeToGroup, addExpense, updateExpense, addMember, deleteExpense, touchGroup, userId } = useGroup();
+    const { currentGroup, joinGroup, subscribeToGroup, checkGroupStatus, addExpense, updateExpense, addMember, deleteExpense, touchGroup, userId } = useGroup();
     const [activeTab, setActiveTab] = useState<'expenses' | 'balances'>('expenses');
     const [showAddMember, setShowAddMember] = useState(false);
     const [showAddExpense, setShowAddExpense] = useState(false);
@@ -48,6 +48,8 @@ export default function GroupDetails() {
     const savingExpenseRef = useRef(false);
     const [savingMember, setSavingMember] = useState(false);
     const savingMemberRef = useRef(false);
+    const [checkingStatus, setCheckingStatus] = useState(false);
+    const checkingStatusRef = useRef(false);
 
     // Sync status indicator
     const syncStatus = useSyncStatus(id || null);
@@ -213,6 +215,39 @@ export default function GroupDetails() {
     const currentUserMember = currentGroup.members.find(m => m.id === userId);
     const isPending = currentUserMember?.status === 'pending';
 
+    const handleCheckStatus = async () => {
+        if (!id || checkingStatusRef.current) return;
+
+        checkingStatusRef.current = true;
+        setCheckingStatus(true);
+        try {
+            const status = await checkGroupStatus(id);
+
+            if (status === 'pending') {
+                Alert.alert(i18n.t('approvalPending'), i18n.t('stillPendingApproval'));
+            } else if (status === 'active') {
+                Alert.alert(i18n.t('approvedTitle'), i18n.t('approvedMessage'));
+            } else if (status === 'not_found') {
+                Alert.alert(
+                    i18n.t('error'),
+                    i18n.t('groupNotFound'),
+                    [{ text: i18n.t('ok'), onPress: () => router.replace('/') }]
+                );
+            } else if (status === 'not_member') {
+                Alert.alert(
+                    i18n.t('error'),
+                    i18n.t('membershipRemoved'),
+                    [{ text: i18n.t('ok'), onPress: () => router.replace('/') }]
+                );
+            } else {
+                Alert.alert(i18n.t('error'), i18n.t('statusCheckError'));
+            }
+        } finally {
+            checkingStatusRef.current = false;
+            setCheckingStatus(false);
+        }
+    };
+
     if (isPending) {
         return (
             <ScreenWrapper>
@@ -231,14 +266,16 @@ export default function GroupDetails() {
                             <Text style={styles.buttonText}>{i18n.t('backToHome')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                            style={[styles.button, { backgroundColor: '#4F46E5', paddingHorizontal: 20, paddingVertical: 12 }]}
-                            onPress={async () => {
-                                if (id) {
-                                    await joinGroup(id);
-                                }
-                            }}
+                            style={[styles.button, { backgroundColor: '#4F46E5', paddingHorizontal: 20, paddingVertical: 12 }, checkingStatus && { opacity: 0.7 }]}
+                            onPress={handleCheckStatus}
+                            disabled={checkingStatus}
+                            testID="button-check-status"
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: checkingStatus, busy: checkingStatus }}
                         >
-                            <Text style={styles.buttonText}>{i18n.t('checkStatus')}</Text>
+                            <Text style={styles.buttonText}>
+                                {checkingStatus ? i18n.t('checkingStatus') : i18n.t('checkStatus')}
+                            </Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -280,7 +317,7 @@ export default function GroupDetails() {
 
         try {
             if (!currentGroup.currency) {
-                alert(i18n.t('setCurrencyFirst'));
+                Alert.alert(i18n.t('error'), i18n.t('setCurrencyFirst'));
                 return;
             }
 
@@ -297,19 +334,19 @@ export default function GroupDetails() {
             const validSplitAmong = splitAmong.filter(memberId => allowedMembers.has(memberId));
 
             if (!expenseTitle.trim() || !expenseAmount || !paidBy || validSplitAmong.length === 0) {
-                alert(i18n.t('fillAllFields'));
+                Alert.alert(i18n.t('error'), i18n.t('fillAllFields'));
                 return;
             }
 
             if (!allowedMembers.has(paidBy)) {
-                alert(i18n.t('fillAllFields'));
+                Alert.alert(i18n.t('error'), i18n.t('fillAllFields'));
                 return;
             }
 
             const parsedMinor = parseCurrencyAmount(expenseAmount, currency);
 
             if (parsedMinor === null) {
-                alert(i18n.t('invalidAmount'));
+                Alert.alert(i18n.t('error'), i18n.t('invalidAmount'));
                 return;
             }
 
@@ -416,7 +453,7 @@ export default function GroupDetails() {
 
     const handleSettleUp = (fromName: string, toName: string, amount: number) => {
         if (!currentGroup.currency) {
-            alert(i18n.t('setCurrencyFirst'));
+            Alert.alert(i18n.t('error'), i18n.t('setCurrencyFirst'));
             return;
         }
 
@@ -555,6 +592,14 @@ export default function GroupDetails() {
                         renderItem={({ item }) => {
                             const settlement = isSettlement(item);
                             const displayTitle = settlement ? i18n.t('settlement') : item.title;
+                            const editDecision = canEditExpense(currentGroup, item, userId);
+                            const deleteDecision = canDeleteExpense(currentGroup, item, userId);
+                            const lockedReason = !deleteDecision.allowed &&
+                                (deleteDecision.reason === 'has_later_settlement' || deleteDecision.reason === 'settlement_owner_only')
+                                ? deleteDecision.reason
+                                : null;
+                            const hasActions = editDecision.allowed || deleteDecision.allowed || lockedReason !== null;
+
                             return (
                                 <View style={[styles.expenseItem, settlement && styles.settlementItem]}>
                                     <View style={[styles.expenseIcon, settlement && styles.settlementIcon]}>
@@ -566,101 +611,99 @@ export default function GroupDetails() {
                                     </View>
                                     <View style={styles.expenseDetails}>
                                         <Text style={styles.expenseTitle}>{displayTitle}</Text>
-                                        <Text style={styles.expensePayer}>
+                                        <Text style={styles.expensePayer} numberOfLines={1} ellipsizeMode="tail">
                                             {i18n.t('paidBy')} <Text style={{ color: '#818CF8', fontWeight: 'bold' }}>{currentGroup.members.find((m: any) => m.id === item.paidBy)?.name || i18n.t('unknown')}</Text>
                                         </Text>
-                                        <Text style={styles.expenseParticipants}>
+                                        <Text style={styles.expenseParticipants} numberOfLines={1} ellipsizeMode="tail">
                                             {i18n.t('for')} {item.splitAmong.map(id => currentGroup.members.find(m => m.id === id)?.name).join(', ')}
                                         </Text>
                                     </View>
                                     <View style={styles.expenseRight}>
-                                        <Text style={[styles.expenseAmount, settlement && styles.settlementAmount]}>
+                                        <Text
+                                            style={[styles.expenseAmount, settlement && styles.settlementAmount]}
+                                            numberOfLines={1}
+                                        >
                                             {formatCurrencyAmount(item.amount, currency, i18n.locale)}
                                         </Text>
-                                    </View>
-                                    {/* Editing follows the same policy as deleting: creator or
-                                        owner, and only while no later settlement exists. */}
-                                    {canEditExpense(currentGroup, item, userId).allowed && (
-                                        <TouchableOpacity
-                                            onPress={() => openEditExpense(item)}
-                                            style={styles.deleteButton}
-                                            testID={`edit-expense-${item.id}`}
-                                            accessibilityRole="button"
-                                            accessibilityLabel={`${i18n.t('editExpense')}: ${item.title}`}
-                                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                        >
-                                            <Ionicons name="pencil-outline" size={18} color="#818CF8" />
-                                        </TouchableOpacity>
-                                    )}
+                                        {hasActions && (
+                                            <View style={styles.expenseActions}>
+                                                {/* Editing follows the same policy as deleting: creator or
+                                                    owner, and only while no later settlement exists. */}
+                                                {editDecision.allowed && (
+                                                    <TouchableOpacity
+                                                        onPress={() => openEditExpense(item)}
+                                                        style={styles.deleteButton}
+                                                        testID={`edit-expense-${item.id}`}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`${i18n.t('editExpense')}: ${item.title}`}
+                                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                                    >
+                                                        <Ionicons name="pencil-outline" size={18} color="#818CF8" />
+                                                    </TouchableOpacity>
+                                                )}
 
-                                    {/* Delete is blocked when a later settlement depends on
-                                        this expense, and settlements are owner-only. */}
-                                    {(() => {
-                                        const decision = canDeleteExpense(currentGroup, item, userId);
-
-                                        if (decision.allowed) {
-                                            return (
-                                                <TouchableOpacity
-                                                    onPress={() => {
-                                                        Alert.alert(
-                                                            i18n.t('remove'),
-                                                            i18n.t('confirmDelete'),
-                                                            [
-                                                                { text: i18n.t('cancel'), style: 'cancel' },
-                                                                {
-                                                                    text: i18n.t('remove'),
-                                                                    style: 'destructive',
-                                                                    onPress: async () => {
-                                                                        const result = await deleteExpense(item.id);
-                                                                        if (!result.success) {
-                                                                            Alert.alert(i18n.t('error'), i18n.t('deleteBlockedSettled'));
+                                                {/* Delete is blocked when a later settlement depends on
+                                                    this expense, and settlements are owner-only. */}
+                                                {deleteDecision.allowed && (
+                                                    <TouchableOpacity
+                                                        onPress={() => {
+                                                            Alert.alert(
+                                                                i18n.t('remove'),
+                                                                i18n.t('confirmDelete'),
+                                                                [
+                                                                    { text: i18n.t('cancel'), style: 'cancel' },
+                                                                    {
+                                                                        text: i18n.t('remove'),
+                                                                        style: 'destructive',
+                                                                        onPress: async () => {
+                                                                            const result = await deleteExpense(item.id);
+                                                                            if (!result.success) {
+                                                                                Alert.alert(i18n.t('error'), i18n.t('deleteBlockedSettled'));
+                                                                            }
                                                                         }
                                                                     }
-                                                                }
-                                                            ]
-                                                        );
-                                                    }}
-                                                    style={styles.deleteButton}
-                                                    testID={`delete-expense-${item.id}`}
-                                                    accessibilityRole="button"
-                                                    accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
-                                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                                >
-                                                    <Ionicons name="trash-outline" size={18} color="#EF4444" />
-                                                </TouchableOpacity>
-                                            );
-                                        }
+                                                                ]
+                                                            );
+                                                        }}
+                                                        style={styles.deleteButton}
+                                                        testID={`delete-expense-${item.id}`}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={`${i18n.t('remove')}: ${item.title}`}
+                                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                                    >
+                                                        <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                                                    </TouchableOpacity>
+                                                )}
 
-                                        if (decision.reason === 'has_later_settlement') {
-                                            return (
-                                                <View
-                                                    style={styles.deleteButton}
-                                                    accessible
-                                                    accessibilityRole="image"
-                                                    accessibilityLabel={i18n.t('deleteBlockedSettled')}
-                                                    testID={`delete-blocked-${item.id}`}
-                                                >
-                                                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" />
-                                                </View>
-                                            );
-                                        }
-
-                                        if (decision.reason === 'settlement_owner_only') {
-                                            return (
-                                                <View
-                                                    style={styles.deleteButton}
-                                                    accessible
-                                                    accessibilityRole="image"
-                                                    accessibilityLabel={i18n.t('deleteBlockedSettlementOwner')}
-                                                    testID={`delete-blocked-${item.id}`}
-                                                >
-                                                    <Ionicons name="lock-closed-outline" size={18} color="#64748B" />
-                                                </View>
-                                            );
-                                        }
-
-                                        return null;
-                                    })()}
+                                                {lockedReason && (
+                                                    <TouchableOpacity
+                                                        onPress={() => {
+                                                            Alert.alert(
+                                                                i18n.t('lockedExpenseTitle'),
+                                                                i18n.t(
+                                                                    lockedReason === 'settlement_owner_only'
+                                                                        ? 'deleteBlockedSettlementOwner'
+                                                                        : 'lockedExpenseMessage'
+                                                                )
+                                                            );
+                                                        }}
+                                                        style={styles.deleteButton}
+                                                        testID={`delete-blocked-${item.id}`}
+                                                        accessibilityRole="button"
+                                                        accessibilityLabel={i18n.t(
+                                                            lockedReason === 'settlement_owner_only'
+                                                                ? 'deleteBlockedSettlementOwner'
+                                                                : 'deleteBlockedSettled'
+                                                        )}
+                                                        accessibilityHint={i18n.t('lockedExpenseHint')}
+                                                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                                                    >
+                                                        <Ionicons name="lock-closed-outline" size={18} color="#64748B" />
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+                                        )}
+                                    </View>
                                 </View>
                             );
                         }}
@@ -1063,19 +1106,20 @@ const styles = StyleSheet.create({
     settlementItem: { backgroundColor: 'rgba(53, 178, 136, 0.1)', borderColor: 'rgba(53, 178, 136, 0.2)' },
     expenseIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#334155', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
     settlementIcon: { backgroundColor: 'rgba(53, 178, 136, 0.2)' },
-    expenseDetails: { flex: 1 },
+    expenseDetails: { flex: 1, minWidth: 0 },
     expenseTitle: { fontSize: 15, fontWeight: '600', color: '#F8FAFC' },
     expensePayer: { fontSize: 13, color: '#94A3B8', marginTop: 2 },
     expenseParticipants: { fontSize: 11, color: '#94A3B8', marginTop: 2 },
-    expenseRight: { alignItems: 'flex-end' },
+    expenseRight: { alignItems: 'flex-end', flexShrink: 0, marginLeft: 8 },
+    expenseActions: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
     expenseAmount: { fontSize: 15, fontWeight: 'bold', color: '#F8FAFC' },
     expenseDate: { fontSize: 10, color: '#94A3B8', marginTop: 4 },
-    deleteButton: { marginLeft: 10, padding: 6 },
+    deleteButton: { marginLeft: 4, padding: 4 },
     settlementAmount: { color: '#35b288' },
     emptyText: { textAlign: 'center', color: '#94A3B8', marginTop: 20 },
     balanceInfo: { flex: 1 },
-    balanceHint: { color: '#94A3B8', fontSize: 11, marginTop: 2 },
-    balanceItem: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderColor: '#334155' },
+    balanceHint: { color: '#94A3B8', fontSize: 11, marginTop: 1 },
+    balanceItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderColor: '#334155' },
     memberName: { fontSize: 15, color: '#E2E8F0', fontWeight: '500' },
     balanceAmount: { fontSize: 15, fontWeight: 'bold' },
     positive: { color: '#35b288' },

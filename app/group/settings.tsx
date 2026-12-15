@@ -11,7 +11,7 @@ import { ScreenWrapper } from '../../components/ScreenWrapper';
 import { CurrencyPicker } from '../../components/CurrencyPicker';
 import { formatCurrencyAmount, normalizeCurrency } from '../../utils/currency';
 import { buildInviteUrl } from '../../utils/deepLink';
-import { buildInviteShareMessage } from '../../utils/inviteShare';
+import { buildInviteShareMessage, buildInviteShareSubject } from '../../utils/inviteShare';
 import {
     DEFAULT_INVITE_MAX_USES,
     DEFAULT_INVITE_TTL_HOURS,
@@ -122,8 +122,12 @@ export default function SettingsScreen() {
         if (!pendingShareMessage) return;
 
         const message = pendingShareMessage;
+        const subject = buildInviteShareSubject();
         const frame = requestAnimationFrame(() => {
-            Share.share({ message, title: i18n.t('shareGroup') })
+            Share.share(
+                { message, title: subject },
+                { subject, dialogTitle: i18n.t('shareGroup') }
+            )
                 .catch((error) => logger.error('Error sharing group:', error))
                 .finally(() => setPendingShareMessage(null));
         });

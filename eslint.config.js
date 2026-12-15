@@ -9,6 +9,19 @@ module.exports = defineConfig([
         ignores: ['dist/*', 'android/*', 'ios/*', '.expo/*', 'coverage/*'],
     },
     {
+        rules: {
+            // O alert global do React Native mostra "Alert" como cabeçalho no
+            // Android e permite mensagem sem título. Use Alert.alert(título, msg).
+            'no-restricted-globals': [
+                'error',
+                {
+                    name: 'alert',
+                    message: 'Use Alert.alert(titulo, mensagem) para exibir uma caixa com título.',
+                },
+            ],
+        },
+    },
+    {
         // Scripts operacionais rodam no Node (process, console), não no RN.
         files: ['scripts/**/*.ts'],
         languageOptions: {

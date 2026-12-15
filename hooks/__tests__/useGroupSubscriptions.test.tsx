@@ -169,6 +169,36 @@ describe('useGroupSubscriptions', () => {
         await waitFor(() => expect(harness.removeFromMyGroups).toHaveBeenCalledWith('g1'));
     });
 
+    it('não remove o grupo com snapshot não confirmado (cache/escrita pendente)', async () => {
+        await LocalGroupStore.saveGroup(OWNED_GROUP);
+
+        let emit: ((group: Group | null, metadata: unknown) => void) | undefined;
+        const storage = {
+            subscribeToGroup: jest.fn((_id: string, onNext: typeof emit) => {
+                emit = onNext;
+                return () => undefined;
+            }),
+        } as unknown as StorageService;
+
+        const { harness, getApi } = await renderHarness({ storage });
+        getApi().subscribeToGroup('g1', jest.fn());
+
+        const staleBeforeJoin = makeGroup({
+            id: 'g1',
+            ownerId: 'outro',
+            members: [{ id: 'outro', name: 'Outro', status: 'active' }],
+            memberIds: ['outro'],
+        });
+
+        emit?.(staleBeforeJoin, { hasPendingWrites: true, fromCache: false });
+        emit?.(staleBeforeJoin, { hasPendingWrites: false, fromCache: true });
+
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(harness.removeFromMyGroups).not.toHaveBeenCalled();
+        expect(harness.onGroupSnapshot).not.toHaveBeenCalledWith('g1', null);
+        expect(await LocalGroupStore.getGroup('g1')).not.toBeNull();
+    });
+
     it('mantém a cópia local quando há operação pendente', async () => {
         const local = { ...OWNED_GROUP, name: 'Nome local' };
         await LocalGroupStore.saveGroup(local);

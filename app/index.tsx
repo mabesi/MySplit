@@ -172,8 +172,14 @@ export default function HomeScreen() {
 
     const handleCreate = async () => {
         if (submittingRef.current) return;
-        if (!name || !userName) return alert(i18n.t('fillAllFields'));
-        if (!currency) return alert(i18n.t('chooseCurrency'));
+        if (!name || !userName) {
+            Alert.alert(i18n.t('error'), i18n.t('fillAllFields'));
+            return;
+        }
+        if (!currency) {
+            Alert.alert(i18n.t('error'), i18n.t('chooseCurrency'));
+            return;
+        }
 
         submittingRef.current = true;
         try {
@@ -194,7 +200,7 @@ export default function HomeScreen() {
     const handleJoinGroup = async () => {
         if (submittingRef.current) return;
         if (!joinId || !userName) {
-            alert(i18n.t('fillAllFields'));
+            Alert.alert(i18n.t('error'), i18n.t('fillAllFields'));
             return;
         }
 
@@ -297,7 +303,7 @@ export default function HomeScreen() {
         <ScreenWrapper useBottomInset={false}>
             <KeyboardAvoidingView
                 style={styles.container}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
                 <ScrollView
                     contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 80 }]}

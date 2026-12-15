@@ -1,5 +1,5 @@
 import { buildInviteUrl } from '../deepLink';
-import { buildInviteShareMessage } from '../inviteShare';
+import { buildInviteShareMessage, buildInviteShareSubject } from '../inviteShare';
 import { setAppLocale } from '../../i18n/translations';
 
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv'; // 22 chars url-safe
@@ -29,5 +29,11 @@ describe('buildInviteShareMessage', () => {
 
         expect(buildInviteShareMessage(GROUP, TOKEN)).toContain(GROUP);
         expect(buildInviteShareMessage(GROUP, TOKEN)).toContain('Join my group');
+    });
+
+    it('usa "Convite MySplit" como assunto em pt-BR', async () => {
+        await setAppLocale('pt');
+
+        expect(buildInviteShareSubject()).toBe('Convite MySplit');
     });
 });

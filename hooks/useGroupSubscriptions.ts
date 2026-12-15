@@ -125,10 +125,18 @@ export function useGroupSubscriptions({
 
                 // Qualquer autenticado que saiba o ID consegue ler o grupo, então
                 // quem foi removido (ou nunca foi membro) não pode manter cópia
-                // local. Operações pendentes são preservadas.
+                // local. Operações pendentes são preservadas. Um snapshot de
+                // cache/escrita pendente não prova ausência de membership: o
+                // join otimista acabou de adicionar o usuário e o primeiro
+                // snapshot ainda pode conter o documento antigo.
+                const serverConfirmed = !metadata?.fromCache && !metadata?.hasPendingWrites;
                 const isMember = normalizedServer.ownerId === uid ||
                     normalizedServer.memberIds.includes(uid);
                 if (uid && !isMember && !hasPendingChanges) {
+                    if (!serverConfirmed) {
+                        logger.debug(`[Subscribe] Ignoring unconfirmed non-membership for ${groupId}`);
+                        return;
+                    }
                     logger.debug(`[Subscribe] User is no longer a member of ${groupId}, removing locally`);
                     await LocalGroupStore.deleteGroup(groupId);
                     removeFromMyGroups(groupId);

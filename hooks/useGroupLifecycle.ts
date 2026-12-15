@@ -407,11 +407,56 @@ export function useGroupLifecycle({
         });
     };
 
+    // ========== CHECK MEMBERSHIP STATUS (SERVER) ==========
+    // O botão "Verificar Status" da tela de aprovação precisa consultar o
+    // servidor de verdade: `joinGroup` lê primeiro a cópia local e devolveria
+    // "pending" para sempre, sem feedback ao usuário.
+    const checkGroupStatus = async (
+        groupId: string
+    ): Promise<'active' | 'pending' | 'not_member' | 'not_found' | 'error'> => {
+        if (!userId) return 'error';
+
+        try {
+            const hasPendingOperations =
+                pendingGroups.current.has(groupId) ||
+                await OperationQueue.hasPendingForGroup(groupId) ||
+                await LocalGroupStore.isDirty(groupId);
+            if (hasPendingOperations) return 'pending';
+
+            const serverGroup = await storage.getGroup(groupId);
+            if (!serverGroup) {
+                await LocalGroupStore.deleteGroup(groupId);
+                removeFromMyGroups(groupId);
+                clearCurrentGroup();
+                return 'not_found';
+            }
+
+            ensureMemberIdsMigrated(serverGroup);
+            const normalized = normalizeGroupMemberIds(serverGroup);
+            const member = normalized.members.find(m => m.id === userId);
+            if (!member) {
+                await LocalGroupStore.deleteGroup(groupId);
+                removeFromMyGroups(groupId);
+                clearCurrentGroup();
+                return 'not_member';
+            }
+
+            await saveGroupLocally(normalized);
+            addToMyGroups(groupId);
+            commitGroup(normalized);
+            return (member.status ?? 'active') === 'active' ? 'active' : 'pending';
+        } catch (error) {
+            logger.error('[CheckStatus] Could not check group status:', error);
+            return 'error';
+        }
+    };
+
     return {
         createGroup,
         getGroup,
         joinGroup,
         joinGroupWithToken,
+        checkGroupStatus,
         touchGroup,
         leaveGroup,
         deleteGroup,
